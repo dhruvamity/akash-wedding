@@ -90,6 +90,7 @@ function startGallery() {
   let shownPeople = 0;
   let filtered = [], stack = [], current = 0, previousFocus;
   let slideshow = false, playing = false, slideTimer;
+  let detailTimer, detailImage;
   const slideLength = 4200;
 
   const personName = (person) => names[person.id] || person.name;
@@ -216,7 +217,7 @@ function startGallery() {
       pendingPictures.get(target)?.();
       pendingPictures.delete(target);
     }
-  }, {rootMargin:'240px'}) : null;
+  }, {rootMargin:phone.matches ? '64px' : '240px'}) : null;
 
   function thumbnail(src, lazy = true, media = phoneQuery) {
     const picture = make('picture');
@@ -224,6 +225,7 @@ function startGallery() {
     const img = make('img');
     img.alt = '';
     img.decoding = 'async';
+    img.fetchPriority = 'low';
     compact.media = media;
     picture.append(compact,img);
     const load = () => {
@@ -580,7 +582,7 @@ function startGallery() {
     queueSlide();
   });
   document.addEventListener('visibilitychange', queueSlide);
-  function drawFilmstrip() {
+  function drawFilmstrip(video) {
     const strip = byId('filmstrip');
     const focused = strip.contains(document.activeElement);
     strip.replaceChildren();
@@ -592,7 +594,11 @@ function startGallery() {
       button.type = 'button';
       button.setAttribute('aria-label', 'Go to ' + item.name);
       button.setAttribute('aria-current', index === current ? 'true' : 'false');
-      button.append(thumbnail(item.thumb,false,'all'));
+      if (video) {
+        button.append(make('span','film-index',fmt.format(index + 1)));
+      } else {
+        button.append(thumbnail(item.thumb,false,'all'));
+      }
       if (item.video) button.append(make('span','filmplay','▶'));
       button.addEventListener('click', () => step(index-current));
       strip.append(button);
@@ -600,16 +606,29 @@ function startGallery() {
     strip.hidden = stack.length < 2;
     if (focused) strip.querySelector('[aria-current="true"]')?.focus({preventScroll:true});
   }
+  function clearViewerMedia() {
+    clearTimeout(detailTimer);
+    detailImage?.removeAttribute('src');
+    detailImage = undefined;
+    const surface = byId('viewer-media');
+    const video = surface.querySelector('video');
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    surface.replaceChildren();
+  }
   function paintViewer() {
     const item = stack[current];
     if (!item) return;
+    clearViewerMedia();
     const surface = byId('viewer-media');
-    surface.replaceChildren();
     if (item.video) {
       const player = make('video');
       player.controls = true;
       player.playsInline = true;
-      player.preload = 'metadata';
+      player.preload = phone.matches ? 'auto' : 'metadata';
       player.poster = url(phone.matches ? item.thumb.replace(/^thumbs\//,'grid/') : item.thumb);
       player.src = url(phone.matches ? item.play.replace(/^clips\//,'phones/') : item.play);
       surface.append(player);
@@ -617,12 +636,19 @@ function startGallery() {
       const start = phone.matches ? item.thumb.replace(/^thumbs\//,'grid/') : item.thumb;
       const picture = image(start,item.name,false,'high');
       surface.append(picture);
-      const full = new Image();
-      full.fetchPriority = 'low';
-      full.src = url(item.thumb.replace(/^thumbs\//,'view/'));
-      full.decode().then(() => {
-        if (picture.isConnected) picture.src = full.src;
-      }).catch(() => {});
+      // Keep the first paint fast and skip the detail request when guests swipe past.
+      picture.decode().catch(()=>{}).then(() => {
+        if (!picture.isConnected) return;
+        detailTimer = setTimeout(() => {
+          const full = new Image();
+          detailImage = full;
+          full.fetchPriority = 'low';
+          full.src = url(item.thumb.replace(/^thumbs\//,'view/'));
+          full.decode().then(() => {
+            if (picture.isConnected && detailImage === full) picture.src = full.src;
+          }).catch(()=>{});
+        },phone.matches ? 100 : 0);
+      });
     }
     if (!item.video && !reduceMotion.matches) {
       const picture = surface.firstElementChild;
@@ -634,7 +660,7 @@ function startGallery() {
         );
       }).catch(()=>{});
     }
-    drawFilmstrip();
+    drawFilmstrip(item.video && phone.matches);
     byId('viewer-position').textContent = `${fmt.format(current+1)} / ${fmt.format(stack.length)}`;
     byId('viewer-name').textContent = item.name;
     byId('viewer-event').textContent = events.get(item.event)?.title || '';
@@ -709,7 +735,7 @@ function startGallery() {
     clearTimeout(slideTimer);
     slideshow = playing = false;
     document.body.style.overflow = '';
-    byId('viewer-media').replaceChildren();
+    clearViewerMedia();
     if (state.view === 'favorites') {
       const focusName = previousFocus?.getAttribute('aria-label');
       render();

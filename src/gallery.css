@@ -130,6 +130,8 @@ button:hover,.secondary:hover{border-color:#b18778}
 .filmthumb{position:relative;width:min(9vw,62px);aspect-ratio:1.45;padding:2px;border:1px solid transparent;border-radius:4px;background:transparent;opacity:.68;transition:border-color .2s,opacity .2s}
 .filmthumb:hover,.filmthumb:focus-visible,.filmthumb[aria-current="true"]{opacity:1;border-color:#f2c3ad}
 .filmthumb img{height:100%;object-fit:cover;border-radius:2px}
+.film-index{display:grid;place-items:center;height:100%;min-height:16px;background:#382725;color:#f0dacb;border-radius:2px;font-size:11px;font-variant-numeric:tabular-nums}
+.film-index + .filmplay{display:none}
 .filmplay{position:absolute;inset:auto 5px 3px auto;font-size:10px;color:white;text-shadow:0 1px 3px #000}
 @media(max-width:650px){
   .featured-albums{gap:9px;margin-bottom:23px}
