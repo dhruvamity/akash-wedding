@@ -403,16 +403,16 @@
   function addShirorekha() {
     const bar = document.getElementById('rekha'), line = bar.querySelector('.rekha-line');
     const hung = [...bar.querySelectorAll('.rekha-word,.pearls')].map(node => ({node,light:node.classList.contains('pearls'),angle:0,speed:0}));
-    const across = matchMedia('(max-width: 650px), (max-width: 900px) and (max-height: 500px) and (pointer: coarse)');
-    let frame = 0, last = 0, places = [];
+    let frame = 0, last = 0, places = [], slides = false;
     const measure = () => {
+      slides = bar.scrollWidth - bar.clientWidth > 1;
       places = hung.map(({node}) => node.offsetLeft + node.offsetWidth / 2);
       bar.style.setProperty('--rekha-width',`${bar.scrollWidth}px`);
       walk();
     };
     function walk() {
-      const room = across.matches ? bar.scrollWidth - bar.clientWidth : document.documentElement.scrollHeight - innerHeight;
-      const gone = across.matches ? bar.scrollLeft : scrollY;
+      const room = slides ? bar.scrollWidth - bar.clientWidth : document.documentElement.scrollHeight - innerHeight;
+      const gone = slides ? bar.scrollLeft : scrollY;
       line.style.setProperty('--walk',(.012 + .976 * clamp(room > 0 ? gone / room : 0,0,1)).toFixed(4));
     }
     function swing(now) {
@@ -440,7 +440,7 @@
     bar.addEventListener('scroll', () => {
       const change = bar.scrollLeft - slid;
       slid = bar.scrollLeft;
-      if (across.matches) walk();
+      if (slides) walk();
       if (calm.matches) return;
       for (const item of hung) push(item,clamp(change,-14,14) * 2.2);
       wake();
@@ -448,8 +448,8 @@
     addEventListener('scroll', () => {
       const change = scrollY - height;
       height = scrollY;
-      if (!across.matches) walk();
-      if (calm.matches || across.matches && scrollY > 120) return;
+      if (!slides) walk();
+      if (calm.matches || slides && scrollY > 120) return;
       hung.forEach((item,index) => push(item,clamp(change,-26,26) * (index % 2 ? 1 : -1) * .5));
       wake();
     },{passive:true});

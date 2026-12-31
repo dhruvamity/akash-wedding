@@ -233,7 +233,7 @@ button:hover,.secondary:hover{border-color:#b18778}
   .hero-media{aspect-ratio:auto;height:clamp(165px,40svh,270px)}
   .hero-copy{padding-block:17px 23px}
 }
-@media(max-width:900px) and (max-height:500px) and (pointer:coarse) and (orientation:landscape){
+@media(max-width:960px) and (max-height:500px) and (pointer:coarse) and (orientation:landscape){
   .hero{min-height:290px}
   .hero-copy{padding:18px 14px 20px max(20px,env(safe-area-inset-left))}
   .hero h1{font-size:clamp(48px,7.3vw,66px);margin-bottom:19px}
@@ -306,7 +306,7 @@ button:hover,.secondary:hover{border-color:#b18778}
 }
 
 /* The cover is a full-bleed print beside the wedding title. */
-.hero{grid-template-columns:minmax(0,42%) minmax(0,58%);min-height:clamp(450px,47vw,690px);background:#361921}
+.hero{grid-template-columns:minmax(0,42%) minmax(0,58%);max-width:none;min-height:clamp(450px,47vw,max(690px,64vh));background:#361921}
 .hero-copy{isolation:isolate;overflow:hidden;background:#361921;color:#fbecdc;padding-right:clamp(22px,3vw,50px)}
 .hero-copy::before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 12% 100%,#7b3844aa 0%,transparent 69%)}
 .hero h1{font-size:clamp(66px,8.2vw,132px);line-height:.83;letter-spacing:-.038em;color:#fae9d7;margin-bottom:22px}
@@ -336,7 +336,7 @@ button:hover,.secondary:hover{border-color:#b18778}
   .hero-actions .primary,.hero-actions .secondary{padding-inline:10px}
   .wall-dock{gap:8px}
 }
-@media(max-height:500px) and (max-width:900px) and (orientation:landscape){
+@media(max-height:500px) and (max-width:960px) and (orientation:landscape){
   .hero{min-height:0}
   .hero-copy{padding-block:20px}
 }
@@ -546,7 +546,7 @@ button:hover,.secondary:hover{border-color:#b18778}
   .filmthumb{flex:0 1 48px;min-width:0}
   .viewer-actions .secondary{min-height:46px;font-size:14px}
 }
-@media(max-width:900px) and (max-height:500px) and (pointer:coarse) and (orientation:landscape){
+@media(max-width:960px) and (max-height:500px) and (pointer:coarse) and (orientation:landscape){
   .event-image{height:46vh}
   .viewer-info h2{font-size:20px}
 }
@@ -574,24 +574,37 @@ button:hover,.secondary:hover{border-color:#b18778}
 .event-marathi{position:absolute;z-index:2;left:clamp(12px,1.4vw,24px);bottom:clamp(5px,.8vw,13px);font-size:clamp(34px,4vw,68px);line-height:1.35;color:#ffe3a6;text-shadow:0 2px 18px #2a0d15b0;transform-origin:0 30%;transition:transform .5s var(--glide)}
 
 /* Shirorekha: one headline runs across the page and every ceremony hangs from it, between mundavalya pearls. */
-.site-head{--line-y:27px;--ink:#f7d9a4;position:sticky;top:0;z-index:8;height:var(--head);background:#361921;color:var(--ink)}
+.site-head{--line-y:26px;--size:26px;--stroke:calc(var(--size)*.118);--ink:#f7d9a4;position:sticky;top:0;z-index:8;height:var(--head);background:#361921;color:var(--ink)}
 .rekha{position:relative;height:100%;display:flex;align-items:flex-start;justify-content:space-between;padding:0 max(96px,calc(5.6vw + 62px)) 0 max(28px,5.6vw);overflow:hidden}
-.rekha-line{position:absolute;left:0;right:0;top:var(--line-y);height:2.4px;background:linear-gradient(90deg,#f39a1d,#ffc64f) no-repeat 0 0/calc(var(--walk,0)*100%) 100%,var(--ink);transform-origin:0 50%}
+.rekha-line{position:absolute;left:0;right:0;top:var(--line-y);z-index:1;height:var(--stroke);background:var(--ink);pointer-events:none;transform-origin:0 50%}
 .rekha-line::after{content:"";position:absolute;left:calc(var(--walk,0)*100%);top:50%;width:25px;height:25px;margin:-12.5px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 44 44'%3E%3Cpath d='M29.6 20.0a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M27.6 27.6a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M22.0 33.2a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M14.4 35.2a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M6.8 33.2a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M1.2 27.6a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M-0.8 20.0a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M1.2 12.4a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M6.8 6.8a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M14.4 4.8a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M22.0 6.8a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0M27.6 12.4a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0' fill='%23e8740f' stroke='%23b9540a' stroke-width='.7'/%3E%3Cpath d='M26.1 23.4a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M22.5 28.9a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M16.5 31.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M10.0 30.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M5.2 26.1a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M3.4 19.8a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M5.3 13.6a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M10.3 9.4a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M16.8 8.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M22.7 11.3a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M26.2 16.9a5 5 0 1 0 10 0a5 5 0 1 0 -10 0' fill='%23f7931a' stroke='%23b9540a' stroke-width='.7'/%3E%3Cpath d='M23.5 20.8a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0M21.1 25.6a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0M16.3 27.8a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0M11.1 26.3a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0M8.1 21.9a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0M8.7 16.6a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0M12.5 12.9a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0M17.8 12.5a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0M22.1 15.6a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0' fill='%23ffb224' stroke='%23b9540a' stroke-width='.7'/%3E%3Cpath d='M20.4 21.6a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0M17.2 24.0a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0M13.5 22.4a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0M13.0 18.4a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0M16.2 16.0a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0M19.9 17.6a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0' fill='%23ffd052' stroke='%23b9540a' stroke-width='.7'/%3E%3Ccircle cx='20' cy='20' r='2.4' fill='%23c9680e'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 1px 2px #1c080eb0);rotate:calc(var(--walk,0)*1080deg)}
-.rekha-word{--size:26px;position:relative;z-index:1;margin-top:calc(var(--line-y) - var(--size)*.136);padding:0 5px 6px;border:0;background:none;color:inherit;text-align:center;white-space:nowrap;transform-origin:50% calc(var(--size)*.15);rotate:var(--swing,0deg)}
+.rekha-word{--tone:var(--ink);position:relative;z-index:2;margin-top:calc(var(--line-y) + var(--size)*.011 + .4px);padding:0 5px 6px;border:0;background:none;color:inherit;text-align:center;white-space:nowrap;transform-origin:50% 0;rotate:var(--swing,0deg)}
 .rekha-word::before{content:"";position:absolute;inset:-22px -6px -4px}
-.rekha-marathi{display:block;font:400 var(--size)/1 YatraOne,TiroMarathi,"Kohinoor Devanagari",serif;transition:color .25s}
-.rekha-word small{display:block;margin-top:11px;font-size:11.5px;font-weight:600;line-height:1;color:#cfae9f;transition:color .25s}
-.rekha-word:hover :is(.rekha-marathi,small),.rekha-word:focus-visible :is(.rekha-marathi,small){color:#fff6e6}
-.rekha-word[aria-current] .rekha-marathi{color:#ffb52e}
+/* The strut is as tall as the letters' top stroke, so that stroke always meets the line, whatever the browser. */
+.rekha-marathi{display:block;padding-bottom:.27em;font:400 var(--size)/0 YatraOne,TiroMarathi,"Kohinoor Devanagari",serif;color:var(--tone);transition:color .25s}
+.rekha-word::after{content:"";position:absolute;left:4px;right:4px;top:calc(var(--size)*-.011 - .4px);height:var(--stroke);background:var(--tone);transition:background .25s}
+.rekha-marathi::before{content:"";display:inline-block;height:.619em}
+.rekha-word small{display:block;margin-top:9px;font-size:11.5px;font-weight:600;line-height:1;color:#cfae9f;transition:color .25s}
+.rekha-word:is(:hover,:focus-visible){--tone:#fff6e6}
+.rekha-word:is(:hover,:focus-visible) small{color:#fff6e6}
+.rekha-word[aria-current]{--tone:#ffb52e}
 .rekha-word[aria-current] small{color:#ffe0a8}
 .pearls{position:relative;flex:none;width:6px;height:31px;margin-top:var(--line-y);background:radial-gradient(circle at 42% 38%,#fffdf6 0 22%,#ecdcc4 40%,#a9886f 47%,#0000 50%) 0 0/6px 6.2px repeat-y;transform-origin:50% 0;rotate:var(--swing,0deg);pointer-events:none}
 .pearls::after{content:"";position:absolute;left:50%;top:calc(100% - 1px);width:7px;height:12px;margin-left:-3.5px;border-radius:3px 3px 5px 5px;background:repeating-linear-gradient(90deg,#d5263c 0 1.4px,#a3142b 1.4px 2.4px);box-shadow:inset 0 2.5px #f3ab3c}
 .pearls:last-child{display:none}
-.head-search{position:absolute;right:max(24px,calc(5.6vw - 10px));top:calc(var(--line-y) + 7px);width:42px;height:42px;display:grid;place-items:center;border:1px solid #f7d9a45e;border-radius:50%;background:#361921;color:var(--ink);transition:background .2s,color .2s}
+.head-search{position:absolute;z-index:3;right:max(24px,calc(5.6vw - 10px));top:calc(var(--line-y) + 7px);width:42px;height:42px;display:grid;place-items:center;border:1px solid #f7d9a45e;border-radius:50%;background:#361921;color:var(--ink);transition:background .2s,color .2s}
 .head-search::before{content:"";position:absolute;left:50%;bottom:100%;width:1.5px;height:7px;background:var(--ink)}
 .head-search:hover{background:#f7d9a4;color:#361921}
-@media(max-width:1180px) and (min-width:651px){.rekha-word{--size:22px}.rekha-word small{font-size:10.5px}.pearls{display:none}}
+@media(max-width:1180px) and (min-width:651px){.site-head{--size:22px}.rekha-word small{font-size:10.5px}.pearls{display:none}}
+/* Too narrow for nine words: the bar slides sideways under the search button. */
+@media(max-width:760px),(max-width:960px) and (max-height:500px) and (pointer:coarse){
+  .rekha{justify-content:flex-start;gap:17px;padding:0 74px 0 18px;overflow:auto hidden;scroll-padding:0 84px 0 18px;scrollbar-width:none;overscroll-behavior-x:contain}
+  .rekha::-webkit-scrollbar{display:none}
+  .rekha-line{right:auto;width:var(--rekha-width,100%)}
+  .rekha-word{flex:none}
+  .head-search{right:12px}
+  .site-head::after{content:"";position:absolute;z-index:2;inset:0 0 0 auto;width:78px;pointer-events:none;background:linear-gradient(90deg,#36192100,#361921 34%)}
+}
 
 /* Gallery views sit with the wedding moments they sort. */
 .gallery-tabs{position:sticky;top:var(--head);z-index:5;display:flex;gap:clamp(20px,2.6vw,40px);margin-bottom:26px;background:#fbf7f0;box-shadow:0 0 0 100vmax #fbf7f0;clip-path:inset(0 -100vmax);border-bottom:1px solid #e2d1bf}
@@ -607,12 +620,12 @@ button:hover,.secondary:hover{border-color:#b18778}
 .films h2{font:600 clamp(36px,4.6vw,66px)/.98 var(--display);letter-spacing:-.03em;color:#fbecdc}
 .films .section-marathi{color:#f6bd5c}
 .film-row{display:flex;gap:clamp(10px,1.3vw,20px);margin-top:28px}
-.film-card{position:relative;flex:var(--ratio) 1 0;min-width:0;aspect-ratio:var(--ratio);overflow:hidden;padding:0;border:0;border-radius:4px;background:#4a2530;color:inherit;text-align:left}
+.film-card{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;flex:var(--ratio) 1 0;min-width:0;aspect-ratio:var(--ratio);overflow:hidden;padding:0 10px clamp(12px,1.3vw,20px) clamp(14px,1.6vw,26px);border:0;border-radius:4px;background:#4a2530;color:inherit;text-align:left}
 .film-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .9s var(--glide)}
 .film-card::after{content:"";position:absolute;inset:42% 0 0;background:linear-gradient(180deg,#2a0d1500,#2a0d15d9)}
-.film-card strong{position:absolute;z-index:1;left:clamp(14px,1.6vw,26px);right:10px;bottom:clamp(34px,3vw,46px);font-size:clamp(25px,2.35vw,38px);line-height:1.28;color:#ffdf9c;text-shadow:0 2px 16px #2a0d15}
-.film-card:first-child strong{bottom:clamp(40px,3.6vw,56px);font-size:clamp(40px,6vw,98px)}
-.film-card small{position:absolute;z-index:1;left:clamp(14px,1.6vw,26px);bottom:clamp(12px,1.3vw,20px);font-size:14px;font-weight:600}
+.film-card strong{position:relative;z-index:1;font-size:clamp(25px,2.35vw,38px);line-height:1.28;color:#ffdf9c;text-shadow:0 2px 16px #2a0d15}
+.film-card:first-child strong{font-size:clamp(40px,6vw,98px)}
+.film-card small{position:relative;z-index:1;margin-top:2px;font-size:14px;line-height:1.25;font-weight:600}
 .film-badge{position:absolute;z-index:1;top:14px;right:14px;display:flex;align-items:center;gap:6px;padding:7px 12px 7px 9px;border-radius:99px;background:#2a0d15c9;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 .film-badge .icon{width:15px;height:15px;fill:currentColor}
 @media(hover:hover){.film-card:hover img{transform:scale(1.05)}.event-card:hover .event-marathi{transform:translateY(-6px)}}
@@ -623,18 +636,13 @@ button:hover,.secondary:hover{border-color:#b18778}
   .pearls{animation:let-down .6s var(--glide) calc(.3s + var(--order)*.085s) backwards}
 }
 @keyframes draw-line{from{transform:scaleX(0)}}
-@keyframes unroll{from{clip-path:inset(14% -4px 78% -4px)}to{clip-path:inset(-40% -4px -60% -4px)}}
+@keyframes unroll{from{clip-path:inset(0 -4px 88% -4px)}to{clip-path:inset(-60% -4px -60% -4px)}}
 @keyframes let-down{from{clip-path:inset(0 -6px 100% -6px)}to{clip-path:inset(0 -6px -16px -6px)}}
-@media(max-width:650px),(max-width:900px) and (max-height:500px) and (pointer:coarse){
-  .site-head{--line-y:24px;position:relative;height:calc(76px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
-  .rekha{justify-content:flex-start;gap:17px;padding:0 74px 0 18px;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
-  .rekha::-webkit-scrollbar{display:none}
-  .rekha-line{left:0;right:auto;width:var(--rekha-width,100%)}
-  .rekha-word{--size:24px;flex:none}
-  .rekha-word small{font-size:11px;margin-top:9px}
+@media(max-width:650px),(max-width:960px) and (max-height:500px) and (pointer:coarse){
+  .site-head{--line-y:23px;--size:24px;position:relative;height:calc(76px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+  .rekha-word small{font-size:11px;margin-top:7px}
   .pearls{height:26px}
-  .site-head::after{content:"";position:absolute;z-index:2;inset:0 0 0 auto;width:78px;pointer-events:none;background:linear-gradient(90deg,#36192100,#361921 34%)}
-  .head-search{right:12px;top:calc(var(--line-y) + 5px + env(safe-area-inset-top));width:44px;height:44px;z-index:3}
+  .head-search{top:calc(var(--line-y) + 5px + env(safe-area-inset-top));width:44px;height:44px}
   .hero-copy .hero-names{font-size:clamp(31px,9.2vw,54px);margin-bottom:8px}
   .title-line:has(.lettering){row-gap:0}
   .section-marathi{font-size:clamp(28px,8vw,42px)}
@@ -646,8 +654,46 @@ button:hover,.secondary:hover{border-color:#b18778}
   .film-row{flex-wrap:wrap;margin-top:18px}
   .film-card:first-child{flex:1 0 100%}
   .film-card:first-child strong{font-size:clamp(46px,14vw,78px)}
-  .film-card strong{font-size:clamp(23px,6.4vw,38px);bottom:36px}
-  .film-card:first-child strong{bottom:42px}
+  .film-card strong{font-size:clamp(23px,6.4vw,38px)}
   .film-card small{font-size:13px}
   .time-pill{bottom:calc(20px + env(safe-area-inset-bottom))}
+}
+
+@media(min-width:651px) and (max-width:900px) and (min-height:501px){
+  .film-card strong{font-size:21px}
+  .film-card small{font-size:12.5px}
+  .film-card:not(:first-child) .film-badge{top:9px;right:9px;padding:5px 9px 5px 7px;font-size:12px}
+}
+
+/* A phone on its side: the whole cover and all three films fit one screen. */
+@media(max-width:960px) and (max-height:500px) and (pointer:coarse) and (orientation:landscape){
+  :root{--head:0px;--tabs:58px}
+  .hero{grid-template-columns:minmax(0,46%) minmax(0,54%);min-height:calc(100svh - 76px)}
+  .hero-copy{padding-block:12px 14px;padding-right:14px}
+  .hero-copy .hero-names{margin-bottom:4px;font-size:clamp(25px,3.7vw,34px);white-space:nowrap}
+  .hero h1{margin-bottom:10px;font-size:clamp(46px,7.2vw,64px)}
+  .hero-copy .hero-facts{margin-bottom:12px;font-size:13px}
+  .hero-actions{flex-wrap:nowrap;gap:8px}
+  .hero-actions .primary,.hero-actions .secondary{min-height:44px;padding-inline:clamp(8px,1.5vw,14px);font-size:clamp(12px,1.75vw,14px);white-space:nowrap}
+  .section-marathi{font-size:32px}
+  .film-row{flex-wrap:nowrap}
+  .film-card:first-child{flex:var(--ratio) 1 0}
+  .film-card:first-child strong{font-size:clamp(40px,6.6vw,60px)}
+  .film-card strong{font-size:clamp(18px,2.5vw,23px)}
+  .film-card small{font-size:12px}
+  .film-card:not(:first-child) .film-badge{top:8px;right:8px;padding:4px 8px 4px 6px;font-size:12px}
+}
+
+/* Fingers need 44px on tablets as well as phones. */
+@media(pointer:coarse){
+  .wall-controls button,.back,.more-panel button,.album-filters button,.person-tools button,.person-tools input{min-height:44px}
+  .viewer-bar .round{width:44px;height:44px}
+  .search input,.sort select,.viewer-actions .secondary,#wall-position{min-height:44px}
+  .head-search{width:44px;height:44px}
+  .site-foot a{display:inline-flex;align-items:center;min-height:44px}
+}
+
+@media(min-width:1900px){
+  .hero h1{font-size:clamp(132px,6.9vw,190px)}
+  .hero-copy .hero-names{font-size:clamp(64px,3.4vw,94px)}
 }

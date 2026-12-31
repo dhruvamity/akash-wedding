@@ -30,7 +30,7 @@ function startGallery() {
   const remoteDownloads = {...data.downloadLinks};
   let ready = Boolean(window.WEDDING);
   let loading;
-  const phoneQuery = '(max-width: 650px), (max-width: 900px) and (max-height: 500px) and (pointer: coarse)';
+  const phoneQuery = '(max-width: 650px), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)';
   const phone = matchMedia(phoneQuery);
   const batch = () => phone.matches ? 42 : 72;
   const peopleBatch = () => phone.matches ? 18 : 36;
@@ -473,7 +473,7 @@ function startGallery() {
     for (const button of rekha.querySelectorAll('.rekha-word')) {
       if (state.view === 'event' && !term && button.dataset.event === state.key) {
         button.setAttribute('aria-current','page');
-        if (phone.matches) rekha.scrollTo({left:button.offsetLeft - (rekha.clientWidth - button.offsetWidth) / 2,behavior:reduceMotion.matches ? 'instant' : 'smooth'});
+        rekha.scrollTo({left:button.offsetLeft - (rekha.clientWidth - button.offsetWidth) / 2,behavior:reduceMotion.matches ? 'instant' : 'smooth'});
       } else button.removeAttribute('aria-current');
     }
     placeIndicator();
@@ -525,6 +525,7 @@ function startGallery() {
     if (state.view === 'people') {
       header('People','Browse the couple’s albums and suggested guest groups.','आप्तेष्ट');
       const featured = make('div','featured-albums');
+      featured.setAttribute('role','group');
       featured.setAttribute('aria-label','Bride and groom albums');
       const cards = couple().map(featuredAlbum);
       featured.append(...cards);
