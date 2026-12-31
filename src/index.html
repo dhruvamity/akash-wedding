@@ -6,60 +6,65 @@
   <meta name="theme-color" content="#fbf7f0">
   <meta name="description" content="Photos and films from Montu’s wedding.">
   <title>Montu’s Wedding</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="gallery.css">
   <script defer src="home.js"></script>
   <script defer src="gallery.js"></script>
+  <script defer src="motion.js"></script>
 </head>
 <body>
   <a class="skip" href="#gallery">Skip to gallery</a>
   <header class="site-head">
-    <nav aria-label="Gallery views" id="top-nav"></nav>
+    <nav aria-label="Gallery views" id="top-nav"><span class="tab-indicator" aria-hidden="true"></span></nav>
     <button class="head-search" id="open-search" type="button" aria-label="Search gallery"></button>
   </header>
   <main id="home">
     <section class="hero" aria-labelledby="page-title">
       <div class="hero-copy">
-        <div class="hero-date"><span class="hero-rule" aria-hidden="true"></span><time id="wedding-date"></time></div>
         <p class="hero-marathi marathi" lang="mr">लग्नसोहळा</p>
         <h1 id="page-title">Montu’s <em>Wedding</em></h1>
-        <p id="hero-count"></p>
+        <p class="hero-facts"><time id="wedding-date"></time><span id="hero-count"></span></p>
         <div class="hero-actions">
-          <a class="primary" href="#gallery">Explore the gallery <span aria-hidden="true">↘</span></a>
+          <a class="primary" href="#gallery">Explore the gallery</a>
           <button class="secondary hero-play" type="button" data-slideshow>Play slideshow</button>
         </div>
       </div>
-      <div class="hero-media">
+      <div class="hero-media" data-cursor="Throw akshata">
         <picture>
           <source media="(max-width: 650px), (max-width: 900px) and (max-height: 500px) and (pointer: coarse)" srcset="covers/wedding-phone.webp">
           <img id="hero-image" src="covers/wedding.webp" alt="The couple touch foreheads during the wedding ceremony" fetchpriority="high">
         </picture>
-        <span class="portrait-light" aria-hidden="true"></span>
+        <span class="antarpat" aria-hidden="true"></span>
+        <button class="akshata" id="akshata" type="button" hidden>Throw akshata</button>
       </div>
     </section>
     <section class="photo-wall" id="photo-wall" aria-labelledby="wall-title" hidden>
       <header class="wall-head">
         <h2 id="wall-title">The wedding in frames</h2>
-        <div class="wall-controls" role="group" aria-label="Photo layout">
-          <button type="button" data-wall-mode="collage" aria-pressed="true">Collage</button>
-          <button type="button" data-wall-mode="timeline" aria-pressed="false">Timeline</button>
+        <div class="wall-tools">
+          <button type="button" class="secondary" id="wall-gather" hidden>Gather prints</button>
+          <div class="wall-controls" role="group" aria-label="Photo layout">
+            <button type="button" data-wall-mode="collage" aria-pressed="true">Collage</button>
+            <button type="button" data-wall-mode="timeline" aria-pressed="false">Timeline</button>
+          </div>
         </div>
       </header>
       <div class="print-wall" id="print-wall" data-layout="collage"></div>
       <div class="wall-dock" id="wall-dock" hidden>
-        <button type="button" id="wall-prev" aria-label="Previous timeline photo">←</button>
+        <button type="button" id="wall-prev" aria-label="Previous timeline photo"></button>
         <label class="wall-scrubber">
+          <span id="wall-clock" class="wall-clock" aria-hidden="true"></span>
           <span id="wall-time" class="wall-time"></span>
           <input id="wall-position" type="range" min="1" value="1" aria-label="Timeline photo">
         </label>
-        <button type="button" id="wall-next" aria-label="Next timeline photo">→</button>
+        <button type="button" id="wall-next" aria-label="Next timeline photo"></button>
       </div>
     </section>
     <section class="gallery" id="gallery" aria-labelledby="section-title">
       <header class="gallery-head">
         <div>
-          <button class="back" id="back" type="button" hidden>← Back</button>
-          <span class="section-marathi marathi" id="section-marathi" lang="mr" hidden></span>
-          <h2 id="section-title">Wedding moments</h2>
+          <button class="back" id="back" type="button" hidden>Back</button>
+          <div class="title-line"><h2 id="section-title">Wedding moments</h2><span class="section-marathi marathi" id="section-marathi" lang="mr" hidden></span></div>
           <p id="section-note" aria-live="polite"></p>
         </div>
         <div class="view-tools">
@@ -67,12 +72,12 @@
           <label class="sort" id="sort-wrap" hidden><span class="visually-hidden">Sort media</span><select id="sort"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>
         </div>
       </header>
-      <nav class="view-tabs" aria-label="Filter the gallery" id="view-tabs"><span class="tab-indicator" aria-hidden="true"></span></nav>
       <div id="content"></div>
       <div class="more-panel" id="more-panel" hidden><button id="more" type="button" class="secondary">Load more</button></div>
     </section>
   </main>
-  <footer class="site-foot"><span class="foot-title">Montu’s Wedding</span><p id="foot-count"></p><a href="#home">Back to top ↑</a></footer>
+  <footer class="site-foot"><span class="foot-title">Montu’s Wedding</span><p id="foot-count"></p><a href="#home">Back to top</a></footer>
+  <div class="time-pill" id="time-pill" aria-hidden="true"></div>
   <nav class="mobile-nav" id="mobile-nav" aria-label="Browse the wedding gallery"></nav>
   <dialog class="viewer" id="viewer" aria-label="Media viewer">
     <div class="viewer-inner">
@@ -81,17 +86,17 @@
           <p id="viewer-position"></p>
           <button type="button" id="slideshow-toggle" class="secondary" hidden>Pause slideshow</button>
         </div>
-        <button type="button" id="viewer-close" class="round" aria-label="Close media viewer">×</button>
+        <button type="button" id="viewer-close" class="round" aria-label="Close media viewer"></button>
       </header>
       <div class="viewer-main">
-        <button type="button" id="viewer-prev" class="round" aria-label="Previous item">‹</button>
+        <button type="button" id="viewer-prev" class="round" aria-label="Previous item"></button>
         <div id="viewer-media"></div>
-        <button type="button" id="viewer-next" class="round" aria-label="Next item">›</button>
+        <button type="button" id="viewer-next" class="round" aria-label="Next item"></button>
       </div>
       <div class="slide-track" id="slide-track" aria-hidden="true" hidden></div>
       <div class="filmstrip" id="filmstrip" aria-label="Nearby images and videos"></div>
       <footer class="viewer-info">
-        <div><p id="viewer-event"></p><h2 id="viewer-name"></h2><p id="viewer-meta"></p></div>
+        <div><h2 id="viewer-event"></h2><p id="viewer-meta"></p></div>
         <div class="viewer-actions">
           <button type="button" id="viewer-favorite" class="secondary"></button>
           <a id="viewer-original" class="secondary" download>Download original</a>

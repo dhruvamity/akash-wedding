@@ -9,9 +9,14 @@ const icons = {
   people:'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m4 0v-2a4 4 0 0 0-3-3.88M16 5.12a3 3 0 0 1 0 5.76"/></svg>',
   favorites:'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 8.6c0 4.2-8.7 9.2-8.7 9.2S3.3 12.8 3.3 8.6A4.1 4.1 0 0 1 12 7a4.1 4.1 0 0 1 8.7 1.6Z"/></svg>',
   play:'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg>',
+  close:'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+  previous:'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg>',
+  next:'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg>',
 };
 byId('open-search').innerHTML = icons.search;
 byId('search-symbol').innerHTML = icons.search;
+for (const [id,icon] of [['viewer-close','close'],['viewer-prev','previous'],['viewer-next','next'],
+  ['wall-prev','previous'],['wall-next','next']]) byId(id).innerHTML = icons[icon];
 if (!data) {
   byId('section-note').textContent = 'The gallery collection could not be loaded. Original files are in the Media folder.';
 } else {
@@ -27,7 +32,7 @@ function startGallery() {
   let loading;
   const phoneQuery = '(max-width: 650px), (max-width: 900px) and (max-height: 500px) and (pointer: coarse)';
   const phone = matchMedia(phoneQuery);
-  const batch = () => phone.matches ? 28 : 72;
+  const batch = () => phone.matches ? 42 : 72;
   const peopleBatch = () => phone.matches ? 18 : 36;
   const itemById = new Map(items.map(item => [item.id, item]));
   const events = new Map(data.events.map(event => [event.id, event]));
@@ -39,6 +44,10 @@ function startGallery() {
     ['events','Moments'],['all','All media'],['videos','Videos'],['people','People'],['favorites','Favorites'],
   ];
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const precise = matchMedia('(hover:hover) and (pointer:fine)');
+  const glide = 'cubic-bezier(.22,.8,.2,1)';
+  const connection = navigator.connection;
+  const lean = Boolean(connection?.saveData) || /2g/.test(connection?.effectiveType || '');
   const storeKey = 'motu-wedding-gallery-v1';
   let saved = {favorites:[], names:{}};
   try { saved = {...saved, ...JSON.parse(localStorage.getItem(storeKey) || '{}')}; } catch {}
@@ -66,6 +75,7 @@ function startGallery() {
     if (loading) return loading;
     const script = document.createElement('script');
     script.src = 'collection.js';
+    script.fetchPriority = 'high';
     loading = new Promise((resolve,reject) => {
       const fail = () => {
         script.remove();
@@ -76,6 +86,7 @@ function startGallery() {
         if (!window.WEDDING) return fail();
         updateCatalog(window.WEDDING);
         ready = true;
+        releaseEarly();
         resolve();
       };
       script.onerror = fail;
@@ -90,7 +101,7 @@ function startGallery() {
   let shownPeople = 0;
   let filtered = [], stack = [], current = 0, previousFocus;
   let slideshow = false, playing = false, slideTimer;
-  let detailTimer, detailImage;
+  let detailTimer;
   const slideLength = 4200;
 
   const personName = (person) => names[person.id] || person.name;
@@ -108,10 +119,6 @@ function startGallery() {
     if (text !== undefined) element.textContent = text;
     return element;
   };
-  const shortDateFormat = new Intl.DateTimeFormat('en-GB',{month:'short',day:'numeric'});
-  const longDateFormat = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short'});
-  const shortDate = value => value ? shortDateFormat.format(new Date(value)) : '';
-  const longDate = value => value ? longDateFormat.format(new Date(value)) : '';
   const clipTime = (seconds) => `${Math.floor(seconds/60)}:${('0'+Math.floor(seconds%60)).slice(-2)}`;
 
   byId('wedding-date').textContent = data.dateLabel;
@@ -130,8 +137,8 @@ function startGallery() {
 
   const mobileLabels = {all:'Gallery',videos:'Films',favorites:'Saved'};
   const warmCatalog = () => { if (!ready) loadCatalog().catch(()=>{}); };
-  const connection = navigator.connection;
-  if (!connection?.saveData && !/2g/.test(connection?.effectiveType || '')) {
+  setTimeout(releaseEarly,6000);
+  if (!lean) {
     byId('hero-image').decode().then(() => {
       if (!document.hidden) {
         if ('requestIdleCallback' in window) requestIdleCallback(warmCatalog);
@@ -140,7 +147,7 @@ function startGallery() {
     }).catch(()=>{});
   }
   for (const [id, label] of nav) {
-    for (const container of ['top-nav','view-tabs','mobile-nav']) {
+    for (const container of ['top-nav','mobile-nav']) {
       const button = make('button','',label);
       button.type = 'button';
       button.dataset.view = id;
@@ -152,7 +159,7 @@ function startGallery() {
         button.addEventListener('pointerdown',warmCatalog,{once:true,passive:true});
         button.addEventListener('focus',warmCatalog,{once:true});
       }
-      button.addEventListener('click', () => go(id, '', container !== 'view-tabs'));
+      button.addEventListener('click', () => go(id, '', true));
       byId(container).appendChild(button);
     }
   }
@@ -163,24 +170,27 @@ function startGallery() {
   byId('back').addEventListener('click', () => go(state.view === 'person' ? 'people' : 'events', '', true));
   search.addEventListener('input', () => { state.limit = batch(); render(); });
   byId('sort').addEventListener('change', () => { state.limit = batch(); render(); });
-  byId('more').addEventListener('click', () => {
+  function showMore() {
     if (state.view === 'people' && !search.value.trim()) {
       appendPeople();
     } else {
       state.limit += batch();
       renderMedia(true);
     }
-  });
+  }
+  byId('more').addEventListener('click', showMore);
+  // Keep the photos coming while a guest scrolls. The button stays for keyboards and older browsers.
+  if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting && content.querySelector('.media-grid')) showMore();
+  },{rootMargin:'500px'}).observe(byId('more-panel'));
 
-  const tabs = byId('view-tabs');
+  const tabs = byId('top-nav');
   const indicator = tabs.querySelector('.tab-indicator');
   function placeIndicator() {
-    const selected = tabs.querySelector('[aria-pressed="true"]');
-    if (!selected) return;
+    const selected = tabs.querySelector('[aria-current]');
+    if (!selected?.offsetWidth) return;
     indicator.style.setProperty('--tab-width', selected.offsetWidth + 'px');
     indicator.style.setProperty('--tab-left', selected.offsetLeft + 'px');
-    indicator.style.setProperty('--tab-top', selected.offsetTop + 'px');
-    indicator.style.setProperty('--tab-height', selected.offsetHeight + 'px');
     indicator.classList.add('ready');
   }
   new ResizeObserver(placeIndicator).observe(tabs);
@@ -188,16 +198,21 @@ function startGallery() {
 
   function animateCards(cards) {
     if (reduceMotion.matches) return;
-    cards.slice(0, phone.matches ? 4 : 8).forEach((card, index) => card.animate(
-      [{opacity:.75, transform:'translateY(5px)'},{opacity:1, transform:'translateY(0)'}],
-      {duration:210, delay:index*12, easing:'cubic-bezier(.22,.8,.2,1)', fill:'backwards'},
+    cards.slice(0, phone.matches ? 8 : 14).forEach((card, index) => card.animate(
+      [{opacity:.4, transform:'translateY(18px) scale(.985)'},{opacity:1, transform:'none'}],
+      {duration:420, delay:index*24, easing:glide, fill:'backwards'},
     ));
   }
   function header(title, note, marathi = '') {
     const nativeTitle = byId('section-marathi');
     nativeTitle.textContent = marathi;
     nativeTitle.hidden = !marathi;
-    byId('section-title').textContent = title;
+    const heading = byId('section-title');
+    if (heading.textContent !== title && !reduceMotion.matches) heading.parentElement.animate(
+      [{opacity:0,transform:'translateY(14px)',filter:'blur(3px)'},{opacity:1,transform:'none',filter:'none'}],
+      {duration:460,easing:glide},
+    );
+    heading.textContent = title;
     byId('section-note').textContent = note;
   }
   function image(src, alt, lazy = true, priority = 'auto') {
@@ -210,47 +225,88 @@ function startGallery() {
     return img;
   }
   const pendingPictures = new WeakMap();
-  const pictureObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
-    for (const {target,isIntersecting} of entries) {
-      if (!isIntersecting) continue;
-      pictureObserver.unobserve(target);
-      pendingPictures.get(target)?.();
-      pendingPictures.delete(target);
+  // Pictures on screen load at once. The next screenful waits for those and for the catalog, so it never slows them.
+  const early = [];
+  let urgent = 0, held = !ready;
+  function loadPicture(picture, visible) {
+    const load = pendingPictures.get(picture);
+    if (!load) return;
+    pendingPictures.delete(picture);
+    onScreen.unobserve(picture);
+    nearby.unobserve(picture);
+    const img = picture.querySelector('img');
+    if (visible) {
+      urgent++;
+      const settle = () => { urgent--; loadEarly(); };
+      img.addEventListener('load',settle,{once:true});
+      img.addEventListener('error',settle,{once:true});
     }
-  }, {rootMargin:phone.matches ? '64px' : '240px'}) : null;
+    load(visible);
+  }
+  function loadEarly() {
+    if (held || urgent > 0) return;
+    for (const picture of early.splice(0)) if (picture.isConnected) loadPicture(picture,false);
+  }
+  function releaseEarly() { held = false; loadEarly(); }
+  const watchPictures = (rootMargin, found) => 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) found(entry.target);
+    loadEarly();
+  },{rootMargin}) : null;
+  const onScreen = watchPictures('48px',picture => loadPicture(picture,true));
+  const nearby = watchPictures(lean ? '64px' : phone.matches ? '720px' : '900px',picture => { nearby.unobserve(picture); early.push(picture); });
+  const lowSource = src => phone.matches ? src.replace(/^thumbs\//,'grid/') : src;
+  const detailSource = src => {
+    const path = src.replace(/^thumbs\//,'view/');
+    return released && !externalAssets[path] ? '' : url(path);
+  };
 
-  function thumbnail(src, lazy = true, media = phoneQuery) {
+  function thumbnail(src, {lazy = true, media = phoneQuery, large = false} = {}) {
     const picture = make('picture');
     const compact = make('source');
     const img = make('img');
     img.alt = '';
     img.decoding = 'async';
-    img.fetchPriority = 'low';
     compact.media = media;
     picture.append(compact,img);
-    const load = () => {
+    const load = (visible = false) => {
+      img.fetchPriority = visible ? 'high' : 'low';
+      if (lazy && !reduceMotion.matches) img.addEventListener('load',() => img.animate(
+        [{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'}),{once:true});
+      if (large) img.addEventListener('load',() => sharpen(picture,src),{once:true});
       compact.srcset = url(src.replace(/^thumbs\//,'grid/'));
       img.src = url(src);
     };
-    if (lazy && pictureObserver) {
+    if (lazy && onScreen) {
       pendingPictures.set(picture,load);
-      pictureObserver.observe(picture);
+      onScreen.observe(picture);
+      nearby.observe(picture);
     } else {
       load();
     }
     return picture;
+  }
+  // Thumbnails are 352px wide. Prints shown larger than that get the detailed file once the small one is up.
+  function sharpen(picture, src) {
+    const detail = detailSource(src);
+    if (lean || !detail || picture.clientWidth < 240) return;
+    if (held || urgent > 0) { setTimeout(() => { if (picture.isConnected) sharpen(picture,src); },250); return; }
+    const full = new Image();
+    full.fetchPriority = 'low';
+    full.src = detail;
+    full.decode().then(() => {
+      picture.querySelector('source')?.remove();
+      picture.querySelector('img').src = detail;
+    }).catch(()=>{});
   }
 
   function eventCard(event) {
     const card = make('button','event-card');
     card.type = 'button';
     const photo = make('span','event-image');
-    photo.append(thumbnail(event.cover));
+    photo.append(thumbnail(event.cover,{large:true}));
     if (event.position) photo.style.setProperty('--position',event.position);
     const info = make('span','event-info');
-    const arrow = make('span','arrow','↗');
-    arrow.setAttribute('aria-hidden','true');
-    info.append(make('strong','',event.title), make('small','',mediaCount(event.photos,event.videos)), arrow);
+    info.append(make('strong','',event.title), make('small','',mediaCount(event.photos,event.videos)));
     card.append(photo, info);
     card.addEventListener('click', () => go('event',event.id,true));
     return card;
@@ -272,15 +328,13 @@ function startGallery() {
     const card = make('button','featured-album');
     card.type = 'button';
     card.style.setProperty('--position', person.portrait ? '50% 33%' : person.position || 'center');
-    const photo = person.portrait ? image(person.portrait,'') : thumbnail(person.feature);
+    const photo = person.portrait ? image(person.portrait,'') : thumbnail(person.feature,{large:true});
     const panel = make('span','featured-caption');
     const name = make('strong','',personName(person));
     const meta = make('small','',mediaCount(person.photos,person.videos));
-    const arrow = make('span','featured-arrow','↗');
-    arrow.setAttribute('aria-hidden','true');
     const label = make('span','featured-marathi marathi',marathiRole(person));
     label.lang = 'mr';
-    panel.append(label,name,meta,arrow);
+    panel.append(label,name,meta);
     card.append(photo,panel);
     card.addEventListener('click', () => go('person',person.id,true));
     return card;
@@ -296,9 +350,25 @@ function startGallery() {
     byId('more-panel').hidden = remaining === 0;
     byId('more').textContent = `Show more people · ${fmt.format(remaining)} left`;
   }
+  const clock = new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const timeOf = item => item.date ? clock.format(new Date(item.date)) : '';
+  function markSaved(card, item) {
+    const selected = favorite.has(item.id);
+    let badge = card.querySelector('.saved-badge');
+    if (selected && !badge) {
+      badge = make('span','saved-badge');
+      badge.innerHTML = icons.favorites;
+      card.querySelector('.media-tile').append(badge);
+    } else if (!selected) {
+      badge?.remove();
+    }
+  }
   function mediaCard(item, index) {
     const card = make('button','media-card');
     card.type = 'button';
+    card.dataset.id = item.id;
+    card.dataset.cursor = item.video ? 'Play' : 'Open';
+    card.style.setProperty('--ratio',String(item.ratio || 1.5));
     card.setAttribute('aria-label',`Open ${item.video ? 'video' : 'photo'} ${item.name}`);
     const tile = make('span','media-tile');
     tile.append(thumbnail(item.thumb));
@@ -307,28 +377,61 @@ function startGallery() {
       badge.innerHTML = icons.play;
       badge.append(document.createTextNode(clipTime(item.duration)));
       tile.append(badge);
+      addHoverPreview(card,tile,item);
+    } else {
+      // A press starts the detailed file before the tap has finished.
+      card.addEventListener('pointerdown', () => warm(item,'high'),{passive:true});
     }
-    const note = make('span','card-note');
-    note.append(make('span','',item.name),make('span','',favorite.has(item.id) ? '♥' : shortDate(item.date)));
-    card.append(tile,note);
-    card.addEventListener('click', () => openViewer(index));
+    const time = timeOf(item);
+    if (time) tile.append(make('span','tile-time',time));
+    card.append(tile);
+    markSaved(card,item);
+    card.addEventListener('click', () => openViewer(index,filtered,{source:card}));
     return card;
+  }
+  function addHoverPreview(card, tile, item) {
+    let timer, preview;
+    card.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'mouse' || !precise.matches || reduceMotion.matches || lean) return;
+      timer = setTimeout(() => {
+        preview = make('video','tile-preview');
+        preview.muted = preview.loop = preview.playsInline = true;
+        preview.src = url(item.play.replace(/^clips\//,'phones/'));
+        preview.addEventListener('playing',() => preview?.classList.add('ready'),{once:true});
+        tile.append(preview);
+        preview.play().catch(()=>{});
+      },260);
+    });
+    const stop = () => {
+      clearTimeout(timer);
+      if (!preview) return;
+      preview.pause();
+      preview.removeAttribute('src');
+      preview.load();
+      preview.remove();
+      preview = undefined;
+    };
+    card.addEventListener('pointerleave',stop);
+    card.addEventListener('click',stop);
   }
   function empty(text) { content.append(make('p','empty',text)); }
 
   function render() {
     const term = search.value.trim().toLowerCase();
     const titleView = state.view === 'event' ? 'events' : state.view === 'person' ? 'people' : state.view;
-    for (const button of byId('view-tabs').querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.view === titleView));
-    placeIndicator();
     for (const button of document.querySelectorAll('#top-nav button, #mobile-nav button')) {
       if (button.dataset.view === titleView) button.setAttribute('aria-current','page');
       else button.removeAttribute('aria-current');
     }
+    placeIndicator();
     byId('back').hidden = !state.key || Boolean(term);
     byId('more-panel').hidden = true;
     byId('sort-wrap').hidden = true;
-    for (const picture of content.querySelectorAll('picture')) pictureObserver?.unobserve(picture);
+    for (const picture of content.querySelectorAll('picture')) {
+      onScreen?.unobserve(picture);
+      nearby?.unobserve(picture);
+    }
+    early.length = 0;
     content.replaceChildren();
     if (!ready && (term || state.view !== 'events')) {
       header(term ? 'Search results' : events.get(state.key)?.title || nav.find(([id])=>id===state.view)?.[1] || 'Gallery', 'Loading the collection…');
@@ -439,8 +542,7 @@ function startGallery() {
     if (!cover) return;
     const button = make('button','album-cover-button');
     button.type = 'button';
-    button.append(image(person.cover,''),make('span','','View cover photo'),make('span','cover-link-arrow','↗'));
-    button.lastElementChild.setAttribute('aria-hidden','true');
+    button.append(image(person.cover,''),make('span','','View cover photo'));
     button.addEventListener('click', () => {
       const index = sequence.findIndex(item=>item.id===cover.id);
       if (index >= 0) openViewer(index,sequence);
@@ -536,21 +638,110 @@ function startGallery() {
     content.append(form);
   }
 
-  function openViewer(index, sequence = filtered, play = false) {
-    if (!sequence.length) return;
+  /* Viewer: one pane is live, its neighbours are ready before a guest asks for them. */
+  const surface = byId('viewer-media');
+  const sharp = new Map();
+  const peeks = new Map();
+  const zoom = {scale:1,x:0,y:0};
+  let livePane, liveItem, launch, closing = false;
+
+  function warm(item, priority = 'low') {
+    if (!item || item.video || lean && priority === 'low') return;
+    let entry = sharp.get(item.id);
+    if (entry) return entry;
+    const picture = new Image();
+    picture.fetchPriority = priority;
+    picture.src = detailSource(item.thumb);
+    entry = {picture,ready:false};
+    entry.done = picture.decode().then(() => { entry.ready = true; return true; }, () => {
+      if (sharp.get(item.id) === entry) sharp.delete(item.id);
+      return false;
+    });
+    sharp.set(item.id,entry);
+    for (const [id,old] of sharp) {
+      if (sharp.size <= 12) break;
+      if (old.ready && id !== liveItem?.id) sharp.delete(id);
+    }
+    return entry;
+  }
+  // Drop a detail request that a guest has already swiped past.
+  function abandon(item) {
+    const entry = item && sharp.get(item.id);
+    if (!entry || entry.ready) return;
+    sharp.delete(item.id);
+    entry.picture.removeAttribute('src');
+  }
+  const neighbour = side => {
+    const index = slideshow ? (current + side + stack.length) % stack.length : current + side;
+    return index === current ? undefined : stack[index];
+  };
+
+  function openViewer(index, sequence = filtered, {play = false, source} = {}) {
+    if (!sequence.length || closing) return;
     stack = sequence === filtered && byId('sort').value === 'newest' ?
       sequence.slice().reverse() : sequence.slice();
     current = index;
     slideshow = play;
     playing = play;
+    launch = source?.parentElement;
     byId('slideshow-toggle').hidden = !slideshow;
     byId('slide-track').hidden = !slideshow;
     previousFocus = document.activeElement;
-    paintViewer();
-    if (!viewer.open) viewer.showModal();
+    viewer.style.removeProperty('--dim');
     document.body.style.overflow = 'hidden';
-    byId(slideshow ? 'slideshow-toggle' : 'viewer-close').focus();
+    if (!viewer.open) viewer.showModal();
+    paintViewer();
+    const still = source?.querySelector('img');
+    if (still && !reduceMotion.matches) {
+      const pane = livePane;
+      pane.style.visibility = 'hidden';
+      fly(still,still.getBoundingClientRect(),fitted(liveItem)).then(() => { pane.style.visibility = ''; });
+    }
+    byId(slideshow ? 'slideshow-toggle' : 'viewer-close').focus({preventScroll:true});
   }
+  function fitted(item) {
+    const box = surface.getBoundingClientRect(), ratio = item.ratio || 1.5;
+    const width = Math.min(box.width,box.height * ratio), height = width / ratio;
+    return {left:box.left + (box.width - width) / 2,top:box.top + (box.height - height) / 2,width,height};
+  }
+  function fly(still, from, to, duration = 360) {
+    const ghost = make('img','flying-photo');
+    ghost.alt = '';
+    ghost.decoding = 'sync';
+    ghost.src = still.currentSrc || still.src;
+    viewer.append(ghost);
+    const frame = box => ({left:box.left + 'px',top:box.top + 'px',width:box.width + 'px',height:box.height + 'px'});
+    return ghost.animate([frame(from),frame(to)],{duration,easing:'cubic-bezier(.3,.75,.15,1)',fill:'forwards'})
+      .finished.catch(()=>{}).then(() => ghost.remove());
+  }
+  // Send the photo back to its place in the gallery, wherever the guest has browsed to.
+  function closeViewer() {
+    if (closing || !viewer.open) return;
+    const item = liveItem;
+    const card = item && launch?.querySelector(`[data-id="${item.id}"]`);
+    const still = card?.querySelector('img');
+    if (!still || slideshow || reduceMotion.matches) return viewer.close();
+    let box = still.getBoundingClientRect();
+    if (box.bottom < 80 || box.top > innerHeight - 80) {
+      card.scrollIntoView({block:'center',behavior:'instant'});
+      box = still.getBoundingClientRect();
+    }
+    if (!box.width) return viewer.close();
+    closing = true;
+    const media = livePane.querySelector('img');
+    const start = fitted(item);
+    const shift = new DOMMatrix(getComputedStyle(livePane).transform);
+    const middle = surface.getBoundingClientRect();
+    const x = middle.left + middle.width / 2, y = middle.top + middle.height / 2;
+    const from = {
+      left:x + (start.left - x) * shift.a + shift.e,top:y + (start.top - y) * shift.a + shift.f,
+      width:start.width * shift.a,height:start.height * shift.a,
+    };
+    livePane.style.visibility = 'hidden';
+    viewer.classList.add('closing');
+    fly(media || still,from,box,300).then(() => { if (viewer.open) viewer.close(); });
+  }
+
   function queueSlide() {
     clearTimeout(slideTimer);
     if (!slideshow) return;
@@ -574,7 +765,7 @@ function startGallery() {
     if (!playing || document.hidden) return;
     slideTimer = setTimeout(() => {
       current = (current + 1) % stack.length;
-      paintViewer();
+      paintViewer(1);
     },slideLength);
   }
   byId('slideshow-toggle').addEventListener('click', () => {
@@ -582,89 +773,168 @@ function startGallery() {
     queueSlide();
   });
   document.addEventListener('visibilitychange', queueSlide);
+
   function drawFilmstrip(video) {
     const strip = byId('filmstrip');
     const focused = strip.contains(document.activeElement);
-    strip.replaceChildren();
     const start = Math.max(0, Math.min(current - 3, stack.length - 7));
     const stop = Math.min(start + 7, stack.length);
+    // Reuse the buttons that stay on screen so stepping never reloads their pictures.
+    const kept = new Map([...strip.children].map(button => [button.dataset.key,button]));
+    const buttons = [];
     for (let index=start; index<stop; index++) {
-      const item = stack[index];
-      const button = make('button','filmthumb');
-      button.type = 'button';
-      button.setAttribute('aria-label', 'Go to ' + item.name);
-      button.setAttribute('aria-current', index === current ? 'true' : 'false');
-      if (video) {
-        button.append(make('span','film-index',fmt.format(index + 1)));
-      } else {
-        button.append(thumbnail(item.thumb,false,'all'));
+      const item = stack[index], numbered = video && item.video;
+      const key = `${index}:${item.id}:${numbered}`;
+      let button = kept.get(key);
+      if (!button) {
+        button = make('button','filmthumb');
+        button.type = 'button';
+        button.dataset.key = key;
+        button.setAttribute('aria-label', 'Go to ' + item.name);
+        if (numbered) button.append(make('span','film-index',fmt.format(index + 1)));
+        else button.append(thumbnail(item.thumb,{lazy:false,media:'all'}));
+        if (item.video) {
+          const mark = make('span','filmplay');
+          mark.innerHTML = icons.play;
+          button.append(mark);
+        }
+        button.addEventListener('click', () => step(index-current));
       }
-      if (item.video) button.append(make('span','filmplay','▶'));
-      button.addEventListener('click', () => step(index-current));
-      strip.append(button);
+      button.setAttribute('aria-current', index === current ? 'true' : 'false');
+      buttons.push(button);
     }
+    strip.replaceChildren(...buttons);
     strip.hidden = stack.length < 2;
     if (focused) strip.querySelector('[aria-current="true"]')?.focus({preventScroll:true});
   }
-  function clearViewerMedia() {
-    clearTimeout(detailTimer);
-    detailImage?.removeAttribute('src');
-    detailImage = undefined;
-    const surface = byId('viewer-media');
-    const video = surface.querySelector('video');
-    if (video) {
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
-    }
-    surface.replaceChildren();
-  }
-  function paintViewer() {
-    const item = stack[current];
-    if (!item) return;
-    clearViewerMedia();
-    const surface = byId('viewer-media');
+
+  function makePane(item) {
+    const pane = make('div','pane');
     if (item.video) {
       const player = make('video');
-      player.controls = true;
       player.playsInline = true;
-      player.preload = phone.matches ? 'auto' : 'metadata';
-      player.poster = url(phone.matches ? item.thumb.replace(/^thumbs\//,'grid/') : item.thumb);
-      player.src = url(phone.matches ? item.play.replace(/^clips\//,'phones/') : item.play);
-      surface.append(player);
+      player.preload = 'none';
+      player.poster = url(lowSource(item.thumb));
+      pane.append(player);
     } else {
-      const start = phone.matches ? item.thumb.replace(/^thumbs\//,'grid/') : item.thumb;
-      const picture = image(start,item.name,false,'high');
-      surface.append(picture);
-      // Keep the first paint fast and skip the detail request when guests swipe past.
-      picture.decode().catch(()=>{}).then(() => {
-        if (!picture.isConnected) return;
-        detailTimer = setTimeout(() => {
-          const full = new Image();
-          detailImage = full;
-          full.fetchPriority = 'low';
-          full.src = url(item.thumb.replace(/^thumbs\//,'view/'));
-          full.decode().then(() => {
-            if (picture.isConnected && detailImage === full) picture.src = full.src;
-          }).catch(()=>{});
-        },phone.matches ? 100 : 0);
+      const entry = sharp.get(item.id);
+      const picture = image(entry?.ready ? detailSource(item.thumb) : lowSource(item.thumb),item.name,false,'high');
+      picture.decoding = 'sync';
+      picture.draggable = false;
+      pane.append(picture);
+    }
+    return pane;
+  }
+  function releasePane(pane) {
+    const player = pane?.querySelector('video');
+    if (!player) return;
+    player.pause();
+    player.controls = false;
+    player.removeAttribute('src');
+    player.load();
+  }
+  function startVideo(player, item) {
+    const light = url(item.play.replace(/^clips\//,'phones/'));
+    const small = phone.matches || lean || connection?.downlink < 8;
+    player.controls = true;
+    player.preload = 'auto';
+    player.src = small ? light : url(item.play);
+    // A larger screen on a slow line drops to the light copy instead of buffering.
+    if (!small) {
+      let patience;
+      const settle = () => clearTimeout(patience);
+      const waiting = () => {
+        settle();
+        patience = setTimeout(() => {
+          if (!player.isConnected || !player.getAttribute('src')) return;
+          const at = player.currentTime, paused = player.paused;
+          player.removeEventListener('waiting',waiting);
+          player.src = light;
+          player.currentTime = at;
+          if (!paused) player.play().catch(()=>{});
+        },1500);
+      };
+      player.addEventListener('waiting',waiting);
+      for (const calm of ['playing','pause','emptied']) player.addEventListener(calm,settle);
+    }
+    // The tap that opened the video also starts it. Browsers that refuse still show the controls.
+    player.play().catch(()=>{});
+  }
+  function showDetail(pane, item) {
+    const picture = pane.querySelector('img');
+    const prepare = () => {
+      if (liveItem !== item || !viewer.open) return;
+      warm(neighbour(direction));
+      warm(neighbour(-direction));
+    };
+    const direction = lastDirection || 1;
+    const known = sharp.get(item.id);
+    if (known?.ready) {
+      picture.src = known.picture.src;
+      prepare();
+      return;
+    }
+    const upgrade = () => {
+      if (liveItem !== item) return;
+      warm(item,'high')?.done.then(loaded => {
+        if (liveItem !== item || !loaded) return;
+        picture.src = detailSource(item.thumb);
+        prepare();
       });
+    };
+    if (known) upgrade();
+    // Keep the first paint fast and skip the detail request when guests flick past.
+    else picture.decode().catch(()=>{}).then(() => { detailTimer = setTimeout(upgrade,phone.matches ? 60 : 0); });
+  }
+
+  let lastDirection = 0;
+  function paintViewer(direction = 0, from = 0) {
+    const item = stack[current];
+    if (!item) return;
+    clearTimeout(detailTimer);
+    lastDirection = direction;
+    for (const old of surface.querySelectorAll('.leaving')) old.remove();
+    const leaving = livePane, before = liveItem;
+    const incoming = peeks.get(direction) || makePane(item);
+    for (const pane of peeks.values()) if (pane !== incoming) pane.remove();
+    peeks.clear();
+    livePane = incoming;
+    liveItem = item;
+    if (before !== item && before !== neighbour(1) && before !== neighbour(-1)) abandon(before);
+    Object.assign(zoom,{scale:1,x:0,y:0});
+    surface.classList.remove('zoomed');
+    incoming.style.transform = '';
+    if (!incoming.isConnected) surface.append(incoming);
+    if (item.video) startVideo(incoming.querySelector('video'),item);
+    else showDetail(incoming,item);
+    if (leaving) {
+      leaving.style.transform = '';
+      releasePane(leaving);
+      if (!direction || reduceMotion.matches) {
+        leaving.remove();
+      } else {
+        leaving.classList.add('leaving');
+        const drop = () => leaving.remove();
+        if (slideshow) {
+          leaving.animate([{opacity:1},{opacity:0}],{duration:800,easing:'ease',fill:'forwards'}).onfinish = drop;
+          incoming.animate([{opacity:0},{opacity:1}],{duration:800,easing:'ease'});
+        } else {
+          const width = surface.clientWidth + 28;
+          leaving.animate([{transform:`translateX(${from}px)`},{transform:`translateX(${-direction * width}px)`}],
+            {duration:330,easing:glide,fill:'forwards'}).onfinish = drop;
+          incoming.animate([{transform:`translateX(${from + direction * width}px)`},{transform:'none'}],
+            {duration:330,easing:glide});
+        }
+      }
     }
-    if (!item.video && !reduceMotion.matches) {
-      const picture = surface.firstElementChild;
-      picture.decode().then(() => {
-        if (!picture.isConnected) return;
-        picture.animate(
-          [{opacity:.65,transform:'scale(.985)'},{opacity:1,transform:'scale(1)'}],
-          {duration:240,easing:'cubic-bezier(.22,.8,.2,1)'},
-        );
-      }).catch(()=>{});
-    }
+    if (slideshow && !reduceMotion.matches) incoming.querySelector('img')?.animate(
+      [{transform:'scale(1)'},{transform:`scale(1.06) translate(${current % 2 ? '-' : ''}1%,.6%)`}],
+      {duration:slideLength + 800,easing:'linear',fill:'forwards'});
+
     drawFilmstrip(item.video && phone.matches);
-    byId('viewer-position').textContent = `${fmt.format(current+1)} / ${fmt.format(stack.length)}`;
-    byId('viewer-name').textContent = item.name;
-    byId('viewer-event').textContent = events.get(item.event)?.title || '';
-    byId('viewer-meta').textContent = [longDate(item.date),item.model,item.video && clipTime(item.duration)].filter(Boolean).join(' · ');
+    byId('viewer-position').textContent = `${fmt.format(current+1)} of ${fmt.format(stack.length)}`;
+    byId('viewer-event').textContent = events.get(item.event)?.title || (item.video ? 'Wedding film' : 'Wedding photo');
+    byId('viewer-meta').textContent = [timeOf(item),item.video && clipTime(item.duration),item.name].filter(Boolean).join(' · ');
     setDownload(byId('viewer-original'),item.original,
       item.name,item.video ? 'Get original video' : 'Get full-size JPG');
     setDownload(byId('viewer-raw'),item.raw,'','Get camera RAW');
@@ -691,39 +961,193 @@ function startGallery() {
       if (name) anchor.download = name;
     }
   }
+  const heart = byId('viewer-favorite');
+  heart.innerHTML = `<span class="heart">${icons.favorites}</span><span class="heart-label"></span>`;
   function paintFavorite(item) {
     const selected = favorite.has(item.id);
-    byId('viewer-favorite').textContent = selected ? '♥ Saved' : '♡ Save';
-    byId('viewer-favorite').setAttribute('aria-pressed',String(selected));
+    heart.lastElementChild.textContent = selected ? 'Saved' : 'Save';
+    heart.setAttribute('aria-pressed',String(selected));
   }
-  function step(delta) {
+  // A saved photo gets a pinch of akshata.
+  function celebrate() {
+    if (reduceMotion.matches) return;
+    const mark = heart.firstElementChild;
+    mark.animate([{transform:'scale(1)'},{transform:'scale(.72)',offset:.25},{transform:'scale(1.28)',offset:.6},{transform:'none'}],
+      {duration:380,easing:'ease-out'});
+    for (let index = 0; index < 10; index++) {
+      const grain = make('i','grain');
+      const angle = index / 10 * Math.PI * 2 + Math.random() * .5, reach = 22 + Math.random() * 16;
+      mark.append(grain);
+      grain.animate([
+        {transform:`translate(-50%,-50%) rotate(${angle}rad) scale(.4)`,opacity:1},
+        {transform:`translate(calc(-50% + ${Math.cos(angle) * reach}px),calc(-50% + ${Math.sin(angle) * reach}px)) rotate(${angle + 2}rad)`,opacity:1,offset:.6},
+        {transform:`translate(calc(-50% + ${Math.cos(angle) * reach * 1.15}px),calc(-50% + ${Math.sin(angle) * reach + 16}px)) rotate(${angle + 3}rad)`,opacity:0},
+      ],{duration:640,easing:'cubic-bezier(.15,.7,.3,1)'}).onfinish = () => grain.remove();
+    }
+  }
+  function step(delta, from = 0) {
     const next = slideshow ? (current + delta + stack.length) % stack.length : current + delta;
-    if (delta && next >= 0 && next < stack.length) { current = next; paintViewer(); }
+    if (delta && next >= 0 && next < stack.length) { current = next; paintViewer(Math.sign(delta),from); }
   }
-  byId('viewer-close').addEventListener('click', () => viewer.close());
+  byId('viewer-close').addEventListener('click', closeViewer);
   byId('viewer-prev').addEventListener('click', () => step(-1));
   byId('viewer-next').addEventListener('click', () => step(1));
-  byId('viewer-favorite').addEventListener('click', () => {
+  heart.addEventListener('click', () => {
     const item = stack[current];
-    if (favorite.has(item.id)) favorite.delete(item.id); else favorite.add(item.id);
+    if (favorite.has(item.id)) favorite.delete(item.id); else { favorite.add(item.id); celebrate(); }
     persist();
     paintFavorite(item);
+    const card = content.querySelector(`.media-card[data-id="${item.id}"]`);
+    if (card) markSaved(card,item);
   });
-  const swipeSurface = byId('viewer-media');
-  let swipe;
-  swipeSurface.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'touch' || event.target.tagName === 'VIDEO') return;
-    swipe = {id:event.pointerId, x:event.clientX, y:event.clientY};
+
+  /* Touch and mouse: swipe between photos, pull down to close, pinch or tap to zoom. */
+  function placeZoom(animate = false) {
+    const picture = livePane?.querySelector('img');
+    if (!picture) return;
+    const size = fitted(liveItem), box = surface.getBoundingClientRect();
+    zoom.scale = Math.max(1,Math.min(5,zoom.scale));
+    const spareX = Math.max(0,(size.width * zoom.scale - box.width) / 2);
+    const spareY = Math.max(0,(size.height * zoom.scale - box.height) / 2);
+    zoom.x = Math.max(-spareX,Math.min(spareX,zoom.x));
+    zoom.y = Math.max(-spareY,Math.min(spareY,zoom.y));
+    picture.style.transition = animate && !reduceMotion.matches ? `transform .32s ${glide}` : 'none';
+    picture.style.transform = zoom.scale === 1 ? '' : `translate(${zoom.x}px,${zoom.y}px) scale(${zoom.scale})`;
+    surface.classList.toggle('zoomed',zoom.scale > 1);
+  }
+  function zoomTo(scale, clientX, clientY, animate) {
+    const box = surface.getBoundingClientRect();
+    const x = clientX - box.left - box.width / 2, y = clientY - box.top - box.height / 2;
+    const next = Math.max(1,Math.min(5,scale)), change = next / zoom.scale;
+    zoom.x = x - (x - zoom.x) * change;
+    zoom.y = y - (y - zoom.y) * change;
+    zoom.scale = next;
+    placeZoom(animate);
+  }
+  const fingers = new Map();
+  let gesture, lastTap = {time:0,x:0,y:0};
+  function peek(side) {
+    if (peeks.has(side)) return;
+    const item = neighbour(side);
+    if (!item) return;
+    const pane = makePane(item);
+    peeks.set(side,pane);
+    surface.append(pane);
+  }
+  function placeDrag(x) {
+    const width = surface.clientWidth + 28;
+    livePane.style.transform = `translateX(${x}px)`;
+    for (const [side,pane] of peeks) pane.style.transform = `translateX(${x + side * width}px)`;
+  }
+  function settleDrag(x) {
+    const panes = [livePane,...peeks.values()];
+    const extras = [...peeks.values()];
+    peeks.clear();
+    for (const pane of panes) {
+      const offset = extras.includes(pane) ? new DOMMatrix(getComputedStyle(pane).transform).e - x : 0;
+      const slide = pane.animate([{transform:`translateX(${x + offset}px)`},{transform:`translateX(${offset}px)`}],{duration:reduceMotion.matches ? 1 : 260,easing:glide});
+      if (extras.includes(pane)) slide.onfinish = () => pane.remove();
+      else pane.style.transform = '';
+    }
+  }
+  const gap = () => { const [a,b] = [...fingers.values()]; return Math.hypot(a.x - b.x,a.y - b.y); };
+  surface.addEventListener('pointerdown', event => {
+    if (event.target.tagName === 'VIDEO' || closing || event.button > 0) return;
+    fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    surface.setPointerCapture(event.pointerId);
+    if (fingers.size === 2 && !liveItem.video) {
+      if (gesture?.mode === 'slide') settleDrag(gesture.x || 0);
+      const [a,b] = [...fingers.values()];
+      gesture = {mode:'pinch',spread:gap(),scale:zoom.scale,x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    } else if (fingers.size === 1) {
+      gesture = {mode:'',startX:event.clientX,startY:event.clientY,originX:zoom.x,originY:zoom.y,
+        lastX:event.clientX,lastY:event.clientY,time:event.timeStamp,vx:0,vy:0,x:0,y:0};
+    }
   });
-  swipeSurface.addEventListener('pointerup', event => {
-    if (swipe?.id !== event.pointerId) return;
-    const horizontal = swipe.x - event.clientX;
-    const vertical = swipe.y - event.clientY;
-    if (Math.abs(horizontal) > 42 && Math.abs(horizontal) > Math.abs(vertical) * 1.3) step(Math.sign(horizontal));
-    swipe = null;
+  surface.addEventListener('pointermove', event => {
+    const finger = fingers.get(event.pointerId);
+    if (!finger || !gesture) return;
+    finger.x = event.clientX;
+    finger.y = event.clientY;
+    if (gesture.mode === 'pinch') {
+      if (fingers.size < 2) return;
+      const [a,b] = [...fingers.values()], x = (a.x+b.x)/2, y = (a.y+b.y)/2;
+      zoom.x += x - gesture.x;
+      zoom.y += y - gesture.y;
+      gesture.x = x;
+      gesture.y = y;
+      zoomTo(gesture.scale * gap() / gesture.spread,x,y);
+      return;
+    }
+    const x = event.clientX - gesture.startX, y = event.clientY - gesture.startY;
+    const passed = Math.max(1,event.timeStamp - gesture.time);
+    gesture.vx = gesture.vx * .6 + (event.clientX - gesture.lastX) / passed * .4;
+    gesture.vy = gesture.vy * .6 + (event.clientY - gesture.lastY) / passed * .4;
+    Object.assign(gesture,{lastX:event.clientX,lastY:event.clientY,time:event.timeStamp});
+    if (!gesture.mode) {
+      if (Math.hypot(x,y) < 8) return;
+      if (zoom.scale > 1) gesture.mode = 'pan';
+      else if (Math.abs(x) > Math.abs(y)) gesture.mode = 'slide';
+      else gesture.mode = y > 0 && !slideshow ? 'dismiss' : 'none';
+    }
+    if (gesture.mode === 'pan') {
+      zoom.x = gesture.originX + x;
+      zoom.y = gesture.originY + y;
+      placeZoom();
+    } else if (gesture.mode === 'slide') {
+      peek(Math.sign(-x) || 1);
+      gesture.x = neighbour(Math.sign(-x)) ? x : x * .28;
+      placeDrag(gesture.x);
+    } else if (gesture.mode === 'dismiss') {
+      gesture.y = Math.max(0,y);
+      livePane.style.transform = `translate(${x * .7}px,${gesture.y}px) scale(${Math.max(.7,1 - gesture.y / 1100)})`;
+      viewer.style.setProperty('--dim',String(Math.max(.25,1 - gesture.y / 420)));
+    }
   });
-  swipeSurface.addEventListener('pointercancel', () => { swipe = null; });
-  viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
+  function endGesture(event, cancelled = false) {
+    if (!fingers.delete(event.pointerId) || !gesture) return;
+    const done = gesture;
+    if (done.mode === 'pinch') {
+      if (fingers.size) return;
+      gesture = undefined;
+      if (zoom.scale < 1.08) { zoom.scale = 1; placeZoom(true); }
+      return;
+    }
+    gesture = undefined;
+    const x = event.clientX, y = event.clientY;
+    if (done.mode === 'slide') {
+      const side = Math.sign(-done.x), flung = Math.abs(done.vx) > .42 && Math.sign(-done.vx) === side;
+      if (!cancelled && neighbour(side) && (flung || Math.abs(done.x) > surface.clientWidth * .24)) step(side,done.x);
+      else settleDrag(done.x);
+    } else if (done.mode === 'dismiss') {
+      if (!cancelled && (done.y > 110 || done.vy > .55)) { closeViewer(); return; }
+      const back = livePane.style.transform;
+      livePane.style.transform = '';
+      livePane.animate([{transform:back},{transform:'none'}],{duration:reduceMotion.matches ? 1 : 260,easing:glide});
+      viewer.style.removeProperty('--dim');
+    } else if (!done.mode && !cancelled) {
+      const photo = fitted(liveItem);
+      const inside = x >= photo.left && x <= photo.left + photo.width && y >= photo.top && y <= photo.top + photo.height;
+      if (event.pointerType === 'mouse') {
+        if (!inside && zoom.scale === 1) closeViewer();
+        else if (!liveItem.video) zoomTo(zoom.scale > 1 ? 1 : 2.4,x,y,true);
+      } else if (event.timeStamp - lastTap.time < 320 && Math.hypot(x - lastTap.x,y - lastTap.y) < 36) {
+        lastTap.time = 0;
+        if (!liveItem.video) zoomTo(zoom.scale > 1 ? 1 : 2.6,x,y,true);
+      } else {
+        lastTap = {time:event.timeStamp,x,y};
+      }
+    }
+  }
+  surface.addEventListener('pointerup', event => endGesture(event));
+  surface.addEventListener('pointercancel', event => endGesture(event,true));
+  surface.addEventListener('wheel', event => {
+    if (!liveItem || liveItem.video) return;
+    event.preventDefault();
+    zoomTo(zoom.scale * Math.exp(-event.deltaY * (event.ctrlKey ? .012 : .0022)),event.clientX,event.clientY);
+  },{passive:false});
+
+  viewer.addEventListener('cancel', event => { event.preventDefault(); closeViewer(); });
   viewer.addEventListener('keydown', event => {
     if (event.target.tagName === 'VIDEO') return;
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -733,25 +1157,53 @@ function startGallery() {
   });
   viewer.addEventListener('close', () => {
     clearTimeout(slideTimer);
-    slideshow = playing = false;
+    clearTimeout(detailTimer);
+    slideshow = playing = closing = false;
     document.body.style.overflow = '';
-    clearViewerMedia();
+    viewer.classList.remove('closing');
+    viewer.style.removeProperty('--dim');
+    releasePane(livePane);
+    surface.replaceChildren();
+    peeks.clear();
+    fingers.clear();
+    gesture = undefined;
+    abandon(liveItem);
+    const item = liveItem;
+    livePane = liveItem = undefined;
+    byId('filmstrip').replaceChildren();
     if (state.view === 'favorites') {
-      const focusName = previousFocus?.getAttribute('aria-label');
+      const id = previousFocus?.dataset?.id;
       render();
-      const replacement = [...content.querySelectorAll('button')].find(x=>x.getAttribute('aria-label') === focusName);
-      (replacement || byId('view-tabs').querySelector('[aria-pressed="true"]'))?.focus();
-    } else {
-      const item = itemById.get(stack[current]?.id);
-      if (item) for (const card of content.querySelectorAll('.media-card')) {
-        if (card.getAttribute('aria-label') === `Open ${item.video ? 'video' : 'photo'} ${item.name}`) {
-          const label = card.querySelector('.card-note span:last-child');
-          label.textContent = favorite.has(item.id) ? '♥' : shortDate(item.date);
-        }
-      }
-      previousFocus?.focus();
+      const replacement = id && content.querySelector(`[data-id="${id}"]`);
+      (replacement || document.querySelector('#top-nav [aria-current],#mobile-nav [aria-current]'))?.focus({preventScroll:true});
+      return;
     }
+    const target = item && launch?.querySelector(`[data-id="${item.id}"]`) || previousFocus;
+    target?.focus({preventScroll:true});
   });
+
+  /* The time of day follows along while a guest scrolls through the photos. */
+  function addTimePill() {
+    const pill = byId('time-pill');
+    let waiting = false, hide;
+    addEventListener('scroll', () => {
+      if (waiting || viewer.open) return;
+      waiting = true;
+      requestAnimationFrame(() => {
+        waiting = false;
+        // Two points, because the first can land in the gap between photos.
+        const card = [.5,.44].map(part => document.elementFromPoint(innerWidth * part,innerHeight * .38)?.closest('.media-card')).find(Boolean);
+        const item = card && itemById.get(card.dataset.id);
+        const label = item && [timeOf(item),state.view !== 'event' && events.get(item.event)?.title].filter(Boolean).join(' · ');
+        clearTimeout(hide);
+        if (!label) { pill.classList.remove('shown'); return; }
+        if (pill.textContent !== label) pill.textContent = label;
+        pill.classList.add('shown');
+        hide = setTimeout(() => pill.classList.remove('shown'),1100);
+      });
+    },{passive:true});
+  }
+
   function buildPhotoWall() {
     const wall = byId('print-wall');
     const sequence = (data.collage || []).map((id,index)=>({
@@ -761,13 +1213,16 @@ function startGallery() {
     byId('photo-wall').hidden = false;
     const controls = document.querySelectorAll('[data-wall-mode]');
     const dock = byId('wall-dock');
+    const hands = byId('wall-clock');
     const caption = byId('wall-time');
     const position = byId('wall-position');
     const previous = byId('wall-prev');
     const next = byId('wall-next');
-    const sceneTime = new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
+    const gather = byId('wall-gather');
     const chronological = sequence.slice().sort((a,b)=>a.item.date.localeCompare(b.item.date));
+    const minutes = chronological.map(({item}) => { const at = new Date(item.date); return at.getHours() * 60 + at.getMinutes(); });
     const cards = new Map();
+    const homes = [];
     let activeIndex = -1;
     let scheduled = false;
     position.max = String(chronological.length);
@@ -776,26 +1231,32 @@ function startGallery() {
       if (activeIndex >= 0) cards.get(chronological[activeIndex].item.id).removeAttribute('aria-current');
       activeIndex = index;
       const {item,caption:title} = chronological[index];
-      const label = [item.date && sceneTime.format(new Date(item.date)), title].filter(Boolean).join(' · ');
       cards.get(item.id).setAttribute('aria-current','true');
       position.value = String(index + 1);
-      position.setAttribute('aria-valuetext',label);
-      caption.textContent = label;
+      position.setAttribute('aria-valuetext',[timeOf(item),title].filter(Boolean).join(' · '));
+      caption.textContent = title;
       previous.disabled = index === 0;
       next.disabled = index === chronological.length - 1;
     }
+    // The clock runs between photos as the strip moves, and the nearest print grows.
     function readTimeline() {
       scheduled = false;
       if (wall.dataset.layout !== 'timeline') return;
       const center = wall.getBoundingClientRect().left + wall.clientWidth / 2;
-      let nearest = 0, distance = Infinity;
+      const spots = chronological.map(entry => {
+        const box = cards.get(entry.item.id).getBoundingClientRect();
+        return box.left + box.width / 2 - center;
+      });
+      const spacing = Math.max(1,spots[1] - spots[0] || 1);
+      const along = Math.max(0,Math.min(spots.length - 1,-spots[0] / spacing));
+      const from = Math.floor(along), to = Math.min(spots.length - 1,from + 1);
+      const now = Math.round(minutes[from] + (minutes[to] - minutes[from]) * (along - from));
+      hands.textContent = `${String(Math.floor(now / 60)).padStart(2,'0')}:${String(now % 60).padStart(2,'0')}`;
       for (const [index,entry] of chronological.entries()) {
-        const card = cards.get(entry.item.id);
-        const box = card.getBoundingClientRect();
-        const gap = Math.abs(box.left + box.width / 2 - center);
-        if (gap < distance) { nearest = index; distance = gap; }
+        const focus = Math.exp(-((index - along) ** 2) / .7);
+        cards.get(entry.item.id).style.setProperty('--focus',focus.toFixed(3));
       }
-      showTimelinePhoto(nearest);
+      showTimelinePhoto(Math.round(along));
     }
     function seekTimeline(index, animate = true) {
       index = Math.max(0,Math.min(chronological.length - 1,index));
@@ -806,24 +1267,112 @@ function startGallery() {
         left:wall.scrollLeft + box.left - frame.left + (box.width - wall.clientWidth) / 2,
         behavior:animate && !reduceMotion.matches ? 'smooth' : 'instant',
       });
-      showTimelinePhoto(index);
+      if (!animate) readTimeline();
     }
     wall.addEventListener('scroll', () => {
       if (scheduled || wall.dataset.layout !== 'timeline') return;
       scheduled = true;
       requestAnimationFrame(readTimeline);
     }, {passive:true});
-    position.addEventListener('input', () => seekTimeline(Number(position.value) - 1,false));
+    position.addEventListener('input', () => seekTimeline(Number(position.value) - 1));
     previous.addEventListener('click', () => seekTimeline(activeIndex - 1));
     next.addEventListener('click', () => seekTimeline(activeIndex + 1));
+
+    // Prints lie loose on the table: push one, throw one, gather them again.
+    let top = 1;
+    function loosen(button) {
+      const at = {x:0,y:0,vx:0,vy:0};
+      let hold, frame, moved = false;
+      const place = lean => {
+        button.style.setProperty('--dx',at.x.toFixed(1) + 'px');
+        button.style.setProperty('--dy',at.y.toFixed(1) + 'px');
+        button.style.setProperty('--lean',Math.max(-9,Math.min(9,lean)).toFixed(2) + 'deg');
+      };
+      const bound = () => {
+        const left = -button.offsetLeft, right = wall.clientWidth - button.offsetLeft - button.offsetWidth;
+        const up = -button.offsetTop - 10, down = wall.clientHeight - button.offsetTop - button.offsetHeight + 10;
+        if (at.x < left || at.x > right) { at.x = Math.max(left,Math.min(right,at.x)); at.vx *= -.35; }
+        if (at.y < up || at.y > down) { at.y = Math.max(up,Math.min(down,at.y)); at.vy *= -.35; }
+      };
+      function glideOn(last = performance.now()) {
+        frame = requestAnimationFrame(now => {
+          const passed = Math.min(34,Math.max(1,now - last));
+          at.x += at.vx * passed;
+          at.y += at.vy * passed;
+          const drag = Math.exp(-passed / 190);
+          at.vx *= drag;
+          at.vy *= drag;
+          bound();
+          place(at.vx * 9);
+          if (Math.hypot(at.vx,at.vy) > .02) glideOn(now);
+          else { place(0); button.classList.remove('held'); }
+        });
+      }
+      button.addEventListener('pointerdown', event => {
+        moved = false;
+        if (wall.dataset.layout !== 'collage' || event.button > 0) return;
+        cancelAnimationFrame(frame);
+        hold = {id:event.pointerId,x:event.clientX - at.x,y:event.clientY - at.y,startX:event.clientX,startY:event.clientY,
+          lastX:event.clientX,lastY:event.clientY,time:event.timeStamp};
+        at.vx = at.vy = 0;
+      });
+      button.addEventListener('pointermove', event => {
+        if (hold?.id !== event.pointerId) return;
+        if (!moved) {
+          const x = Math.abs(event.clientX - hold.startX), y = Math.abs(event.clientY - hold.startY);
+          if (Math.hypot(x,y) < 7) return;
+          if (event.pointerType === 'touch' && y > x) { hold = undefined; return; }
+          moved = true;
+          button.setPointerCapture(event.pointerId);
+          button.classList.add('held');
+          button.style.zIndex = String(++top);
+          gather.hidden = false;
+        }
+        const passed = Math.max(1,event.timeStamp - hold.time);
+        at.vx = at.vx * .5 + (event.clientX - hold.lastX) / passed * .5;
+        at.vy = at.vy * .5 + (event.clientY - hold.lastY) / passed * .5;
+        Object.assign(hold,{lastX:event.clientX,lastY:event.clientY,time:event.timeStamp});
+        at.x = event.clientX - hold.x;
+        at.y = event.clientY - hold.y;
+        bound();
+        place(at.vx * 9);
+      });
+      const drop = event => {
+        if (hold?.id !== event.pointerId) return;
+        const still = event.timeStamp - hold.time > 90;
+        hold = undefined;
+        if (!moved) return;
+        if (still || reduceMotion.matches) at.vx = at.vy = 0;
+        glideOn();
+      };
+      button.addEventListener('pointerup',drop);
+      button.addEventListener('pointercancel',drop);
+      button.addEventListener('dragstart',event => event.preventDefault());
+      homes.push(() => {
+        cancelAnimationFrame(frame);
+        Object.assign(at,{x:0,y:0,vx:0,vy:0});
+        button.classList.remove('held');
+        button.style.zIndex = '';
+        place(0);
+      });
+      return () => { const was = moved; moved = false; return was; };
+    }
+    const tidy = () => { for (const home of homes) home(); gather.hidden = true; top = 1; };
+    gather.addEventListener('click', () => { tidy(); document.querySelector('[data-wall-mode="collage"]').focus({preventScroll:true}); });
+
     let transition;
     function layout(mode) {
       if (mode === wall.dataset.layout) return;
       const arranged = mode === 'timeline' ? chronological : sequence;
       const update = () => {
+        tidy();
         wall.dataset.layout = mode;
         for (const button of controls) button.setAttribute('aria-pressed',String(button.dataset.wallMode === mode));
-        for (const entry of arranged) wall.append(cards.get(entry.item.id));
+        for (const entry of arranged) {
+          const card = cards.get(entry.item.id);
+          card.dataset.cursor = mode === 'timeline' ? 'Open' : 'Drag';
+          wall.append(card);
+        }
         dock.hidden = mode !== 'timeline';
         wall.scrollTo({left:0,behavior:'instant'});
         if (activeIndex >= 0) cards.get(chronological[activeIndex].item.id).removeAttribute('aria-current');
@@ -832,8 +1381,12 @@ function startGallery() {
       };
       transition?.skipTransition();
       if (!reduceMotion.matches && typeof document.startViewTransition === 'function') {
-        transition = document.startViewTransition(update);
-        transition.finished.catch(()=>{});
+        for (const [slot,entry] of sequence.entries()) cards.get(entry.item.id).style.viewTransitionName = 'print-' + slot;
+        const running = document.startViewTransition(update);
+        transition = running;
+        running.finished.catch(()=>{}).then(() => {
+          if (transition === running) for (const card of cards.values()) card.style.viewTransitionName = '';
+        });
       } else {
         update();
         animateCards(arranged.map(entry=>cards.get(entry.item.id)));
@@ -844,49 +1397,47 @@ function startGallery() {
       const button = make('button','wedding-print');
       button.type = 'button';
       button.dataset.slot = String(slot);
-      button.style.viewTransitionName = 'print-' + slot;
+      button.dataset.id = item.id;
+      button.dataset.cursor = 'Drag';
       button.setAttribute('aria-label','Open ' + (caption || item.name));
-      button.append(thumbnail(item.thumb),make('span','print-caption',caption));
+      button.append(thumbnail(item.thumb,{large:true}),make('span','print-caption',caption));
+      const wasThrown = loosen(button);
       button.addEventListener('click', () => {
+        if (wasThrown()) return;
         const shown = Array.from(wall.children).map(card=>sequence[Number(card.dataset.slot)].item);
-        openViewer(shown.findIndex(photo=>photo.id===item.id),shown);
+        openViewer(shown.findIndex(photo=>photo.id===item.id),shown,{source:button});
       });
       cards.set(item.id,button);
       wall.append(button);
     }
+    // The prints are dealt onto the table the first time they come into view.
+    if (!reduceMotion.matches && 'IntersectionObserver' in window && wall.getBoundingClientRect().top > innerHeight) {
+      const deal = [...cards.values()].map((card,index) => {
+        const side = [0,-1,1,-1,1,-1,1][index] || 0;
+        const drop = card.animate([
+          {opacity:0,transform:`translate(${side * 90}px,-120px) rotate(${side * 16 || 7}deg) scale(1.16)`},
+          {opacity:1,offset:.45},
+          {opacity:1},
+        ],{duration:760,delay:index * 85,easing:'cubic-bezier(.2,.75,.2,1)',fill:'backwards'});
+        drop.pause();
+        return drop;
+      });
+      const watch = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        watch.disconnect();
+        for (const drop of deal) drop.play();
+      },{threshold:.12});
+      watch.observe(wall);
+    }
     for (const button of controls) button.addEventListener('click',()=>layout(button.dataset.wallMode));
+    addEventListener('resize',() => { if (!gather.hidden) tidy(); if (!dock.hidden) readTimeline(); },{passive:true});
     const highlights = (data.slideshow || []).map(id=>itemById.get(id)).filter(Boolean);
     for (const button of document.querySelectorAll('[data-slideshow]')) {
       button.hidden = !highlights.length;
-      button.addEventListener('click',()=>openViewer(0,highlights,true));
+      button.addEventListener('click',()=>openViewer(0,highlights,{play:true}));
     }
   }
-  function addPortraitPointer() {
-    const portrait = document.querySelector('.hero-media');
-    const light = portrait.querySelector('.portrait-light');
-    const precise = matchMedia('(hover:hover) and (pointer:fine)');
-    let frame = 0, x, y;
-    portrait.addEventListener('pointermove', event => {
-      if (!precise.matches || reduceMotion.matches || event.pointerType !== 'mouse') return;
-      x = event.clientX;
-      y = event.clientY;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const box = portrait.getBoundingClientRect();
-        light.style.translate = `${x - box.left}px ${y - box.top}px`;
-        portrait.style.setProperty('--portrait-x', `${(box.width / 2 - x + box.left) * .028}px`);
-        portrait.style.setProperty('--portrait-y', `${(box.height / 2 - y + box.top) * .028}px`);
-        portrait.classList.add('portrait-tracking');
-      });
-    }, {passive:true});
-    portrait.addEventListener('pointerleave', () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      portrait.classList.remove('portrait-tracking');
-    });
-  }
   buildPhotoWall();
-  addPortraitPointer();
+  addTimePill();
   render();
 }

@@ -26,7 +26,7 @@ export async function renderSite(release, root = ROOT) {
         'html{background:#fbf7f0;color:#4e2029}body{font:16px/1.5 system-ui;display:grid;min-height:90vh;place-items:center}main{padding:24px;text-align:center}h1{font:clamp(40px,8vw,70px)/1 Georgia,serif;margin:0}p{color:#745f54}');
     } else {
       const src = join(root,'src');
-      for (const name of ['gallery.js','gallery.css','fonts']) {
+      for (const name of ['gallery.js','motion.js','gallery.css','fonts']) {
         await cp(join(src,name),join(stage,name),{recursive:true});
       }
       const catalog = browserCatalog(release);

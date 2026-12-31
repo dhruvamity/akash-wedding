@@ -15,6 +15,10 @@
       ]
     },
     {
+      "source": "/fonts/(.*).woff2",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
       "source": "/:catalog(home.js|collection.js)",
       "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
     },

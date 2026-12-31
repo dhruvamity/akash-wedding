@@ -138,11 +138,17 @@ export function browserCatalog(release, home = false) {
   const scoped = home
     ? {...catalog,items:catalog.items.filter(item=>highlights.has(item.id)),people:[],peopleAliases:{}}
     : catalog;
+  const paths = mediaPaths(scoped);
+  // Large event covers need their detailed file on the first screen as well.
+  if (home) for (const event of catalog.events) {
+    const detail = event.cover.replace(/^thumbs\//,'view/');
+    if (release.assets[detail]) paths.add(detail);
+  }
   const files = scoped.items.flatMap(item=>[item.original,item.raw]).filter(Boolean);
   return {
     ...scoped,
     release:true,
-    assetUrls:Object.fromEntries([...mediaPaths(scoped)].map(name=>[name,release.assets[name]])),
+    assetUrls:Object.fromEntries([...paths].map(name=>[name,release.assets[name]])),
     downloadLinks:Object.fromEntries(files.filter(path=>release.downloads[path]).map(path=>[path,release.downloads[path]])),
   };
 }
