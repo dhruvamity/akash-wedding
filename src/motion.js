@@ -398,9 +398,72 @@
     content.addEventListener('pointerleave',release);
   }
 
+  /* Shirorekha: the words and pearls hang from the headline, so they swing when brushed or when the page moves.
+     A marigold walks along the line as the guest moves through the wedding. */
+  function addShirorekha() {
+    const bar = document.getElementById('rekha'), line = bar.querySelector('.rekha-line');
+    const hung = [...bar.querySelectorAll('.rekha-word,.pearls')].map(node => ({node,light:node.classList.contains('pearls'),angle:0,speed:0}));
+    const across = matchMedia('(max-width: 650px), (max-width: 900px) and (max-height: 500px) and (pointer: coarse)');
+    let frame = 0, last = 0, places = [];
+    const measure = () => {
+      places = hung.map(({node}) => node.offsetLeft + node.offsetWidth / 2);
+      bar.style.setProperty('--rekha-width',`${bar.scrollWidth}px`);
+      walk();
+    };
+    function walk() {
+      const room = across.matches ? bar.scrollWidth - bar.clientWidth : document.documentElement.scrollHeight - innerHeight;
+      const gone = across.matches ? bar.scrollLeft : scrollY;
+      line.style.setProperty('--walk',(.012 + .976 * clamp(room > 0 ? gone / room : 0,0,1)).toFixed(4));
+    }
+    function swing(now) {
+      const step = Math.min(.032,(now - last) / 1000);
+      last = now;
+      let energy = 0;
+      for (const item of hung) {
+        item.speed += (-item.angle * (item.light ? 95 : 150) - item.speed * (item.light ? 2.6 : 5)) * step;
+        item.angle += item.speed * step;
+        energy = Math.max(energy,Math.abs(item.angle) + Math.abs(item.speed) * .06);
+        item.node.style.setProperty('--swing',`${item.angle.toFixed(2)}deg`);
+      }
+      frame = energy > .05 ? requestAnimationFrame(swing) : 0;
+    }
+    const wake = () => {
+      if (frame) return;
+      last = performance.now();
+      frame = requestAnimationFrame(swing);
+    };
+    const push = (item, force) => { item.speed = clamp(item.speed + force * (item.light ? 1.7 : .55),-210,210); };
+    measure();
+    document.fonts?.ready.then(measure);
+    new ResizeObserver(measure).observe(bar);
+    let height = scrollY, slid = bar.scrollLeft;
+    bar.addEventListener('scroll', () => {
+      const change = bar.scrollLeft - slid;
+      slid = bar.scrollLeft;
+      if (across.matches) walk();
+      if (calm.matches) return;
+      for (const item of hung) push(item,clamp(change,-14,14) * 2.2);
+      wake();
+    },{passive:true});
+    addEventListener('scroll', () => {
+      const change = scrollY - height;
+      height = scrollY;
+      if (!across.matches) walk();
+      if (calm.matches || across.matches && scrollY > 120) return;
+      hung.forEach((item,index) => push(item,clamp(change,-26,26) * (index % 2 ? 1 : -1) * .5));
+      wake();
+    },{passive:true});
+    bar.addEventListener('pointermove', event => {
+      if (calm.matches || event.pointerType !== 'mouse') return;
+      const x = event.clientX - bar.getBoundingClientRect().left + bar.scrollLeft;
+      hung.forEach((item,index) => { if (Math.abs(places[index] - x) < (item.light ? 15 : 42)) push(item,clamp(event.movementX,-16,16) * 5); });
+      wake();
+    },{passive:true});
+  }
+
   dropCloth();
   // Everything else waits until the first screen has been painted.
-  const start = () => { for (const add of [addAkshata,addParallax,addLeaningTitle,addToran,addCursorTag,addTilt]) add(); };
+  const start = () => { for (const add of [addShirorekha,addAkshata,addParallax,addLeaningTitle,addToran,addCursorTag,addTilt]) add(); };
   if ('requestIdleCallback' in window) requestIdleCallback(start,{timeout:900});
   else setTimeout(start,200);
 })();

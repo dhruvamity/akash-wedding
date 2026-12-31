@@ -9,6 +9,7 @@ import {
   mediaType, telegramLink,
 } from '../scripts/release.mjs';
 import { renderSite } from '../scripts/build.mjs';
+import { FILMS, filmFiles } from '../scripts/films.mjs';
 import { listUploads, telegramDownloads, uploadVerified } from '../scripts/storage.mjs';
 
 function fixture() {
@@ -131,4 +132,19 @@ test('SDK creates authenticated URLs for JSON, images and videos; uploader rejec
     uploader:{upload:async()=>({public_id:'wrong',type:'upload'})},
   };
   await assert.rejects(uploadVerified(wrong,{file:'fixture',id:'expected',kind:'raw',cloud:'sandbox'}),/identity/);
+});
+
+test('montages join the catalog only when every size is present',()=>{
+  const release=fixture();
+  release.catalog.films=FILMS;
+  assert.throws(()=>assertRelease(release,'sandbox'),/incomplete/);
+  for (const film of FILMS) for (const key of Object.keys(filmFiles(film))) {
+    release.assets[key]='https://res.cloudinary.com/sandbox/'+mediaType(key)+'/authenticated/s--signed--/v1/'+key;
+  }
+  assertRelease(release,'sandbox');
+  const home=browserCatalog(release,true);
+  assert.equal(home.films.length,FILMS.length);
+  assert.ok(home.assetUrls['phones/film-shubhvivah.mp4']);
+  release.catalog.films=[{...FILMS[0],play:'clips/other.mp4'}];
+  assert.throws(()=>assertRelease(release,'sandbox'),/montage/);
 });

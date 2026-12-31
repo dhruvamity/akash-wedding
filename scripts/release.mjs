@@ -42,6 +42,12 @@ export function mediaPaths(catalog) {
       keys.add(item.thumb.replace(/^thumbs\//,'view/'));
     }
   }
+  for (const film of catalog.films || []) {
+    thumb(film.thumb);
+    keys.add(film.thumb.replace(/^thumbs\//,'view/'));
+    keys.add(film.play);
+    keys.add(film.play.replace(/^clips\//,'phones/'));
+  }
   for (const event of catalog.events) thumb(event.cover);
   for (const person of catalog.people) {
     keys.add(person.cover);
@@ -88,6 +94,11 @@ export function assertCatalog(catalog) {
   if (catalog.photos + catalog.videos !== entries.size ||
       catalog.items.filter(item=>item.video).length !== catalog.videos) {
     throw new Error('Gallery counts do not match its files.');
+  }
+  if ((catalog.films || []).some(film=>!/^film-[a-z-]+$/.test(film.id) || film.video !== true || film.film !== true ||
+      film.thumb !== `thumbs/${film.id}.webp` || film.play !== `clips/${film.id}.mp4` ||
+      !(film.ratio > 0) || !(film.duration > 0) || !film.title || !film.marathi)) {
+    throw new Error('A montage is described incorrectly.');
   }
   if ([...catalog.slideshow,...catalog.collage].some(id=>!entries.has(id))) {
     throw new Error('The highlights include an unknown item.');

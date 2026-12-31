@@ -43,6 +43,12 @@ function startGallery() {
   const nav = [
     ['events','Moments'],['all','All media'],['videos','Videos'],['people','People'],['favorites','Favorites'],
   ];
+  // Each ceremony hangs from the headline in the top bar, and is lettered on its photo.
+  const ceremonies = {
+    portraits:['शृंगार','Getting ready'], morning:['पूजा','Morning rituals'], arrivals:['स्वागत','Arrivals'],
+    garlands:['वरमाला','Garlands'], rituals:['सप्तपदी','Wedding rituals'], stage:['धमाल','On stage'],
+    groups:['कुटुंब','Family'], couple:['जोडी','The couple'], candids:['क्षण','Candids'],
+  };
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const precise = matchMedia('(hover:hover) and (pointer:fine)');
   const glide = 'cubic-bezier(.22,.8,.2,1)';
@@ -135,7 +141,6 @@ function startGallery() {
     if (scroll) section.scrollIntoView({block:'start',behavior:'instant'});
   }
 
-  const mobileLabels = {all:'Gallery',videos:'Films',favorites:'Saved'};
   const warmCatalog = () => { if (!ready) loadCatalog().catch(()=>{}); };
   setTimeout(releaseEarly,6000);
   if (!lean) {
@@ -146,23 +151,39 @@ function startGallery() {
       }
     }).catch(()=>{});
   }
+  const readyCatalog = button => {
+    button.addEventListener('pointerdown',warmCatalog,{once:true,passive:true});
+    button.addEventListener('focus',warmCatalog,{once:true});
+  };
+  const tabs = byId('gallery-tabs');
   for (const [id, label] of nav) {
-    for (const container of ['top-nav','mobile-nav']) {
-      const button = make('button','',label);
-      button.type = 'button';
-      button.dataset.view = id;
-      if (container === 'mobile-nav') {
-        button.innerHTML = icons[id];
-        button.append(make('span','',mobileLabels[id] || label));
-      }
-      if (id !== 'events') {
-        button.addEventListener('pointerdown',warmCatalog,{once:true,passive:true});
-        button.addEventListener('focus',warmCatalog,{once:true});
-      }
-      button.addEventListener('click', () => go(id, '', true));
-      byId(container).appendChild(button);
-    }
+    const button = make('button');
+    button.type = 'button';
+    button.dataset.view = id;
+    button.innerHTML = icons[id];
+    button.append(make('span','',label));
+    if (id !== 'events') readyCatalog(button);
+    button.addEventListener('click', () => go(id,'',true));
+    tabs.append(button);
   }
+  const rekha = byId('rekha');
+  data.events.forEach((event,index) => {
+    const [marathi, english] = ceremonies[event.id] || [];
+    if (!marathi) return;
+    const button = make('button','rekha-word'), word = make('span','rekha-marathi',marathi);
+    button.type = 'button';
+    button.dataset.event = event.id;
+    button.style.setProperty('--order',index);
+    button.setAttribute('aria-label',`${marathi}, ${event.title}`);
+    word.lang = 'mr';
+    button.append(word,make('small','',english));
+    readyCatalog(button);
+    button.addEventListener('click', () => go('event',event.id,true));
+    const pearls = make('span','pearls');
+    pearls.setAttribute('aria-hidden','true');
+    pearls.style.setProperty('--order',index);
+    rekha.append(button,pearls);
+  });
   byId('open-search').addEventListener('click', () => {
     section.scrollIntoView({block:'start',behavior:'instant'});
     search.focus({preventScroll:true});
@@ -184,7 +205,6 @@ function startGallery() {
     if (entry.isIntersecting && content.querySelector('.media-grid')) showMore();
   },{rootMargin:'500px'}).observe(byId('more-panel'));
 
-  const tabs = byId('top-nav');
   const indicator = tabs.querySelector('.tab-indicator');
   function placeIndicator() {
     const selected = tabs.querySelector('[aria-current]');
@@ -305,6 +325,11 @@ function startGallery() {
     const photo = make('span','event-image');
     photo.append(thumbnail(event.cover,{large:true}));
     if (event.position) photo.style.setProperty('--position',event.position);
+    if (ceremonies[event.id]) {
+      const name = make('span','event-marathi lettering',ceremonies[event.id][0]);
+      name.lang = 'mr';
+      photo.append(name);
+    }
     const info = make('span','event-info');
     info.append(make('strong','',event.title), make('small','',mediaCount(event.photos,event.videos)));
     card.append(photo, info);
@@ -332,7 +357,7 @@ function startGallery() {
     const panel = make('span','featured-caption');
     const name = make('strong','',personName(person));
     const meta = make('small','',mediaCount(person.photos,person.videos));
-    const label = make('span','featured-marathi marathi',marathiRole(person));
+    const label = make('span','featured-marathi lettering',marathiRole(person));
     label.lang = 'mr';
     panel.append(label,name,meta);
     card.append(photo,panel);
@@ -414,14 +439,42 @@ function startGallery() {
     card.addEventListener('pointerleave',stop);
     card.addEventListener('click',stop);
   }
+  /* Montages, cut from the wedding's own photos and clips. They play in the same viewer. */
+  function showFilms() {
+    const films = data.films || [];
+    if (!films.length) return;
+    byId('films').hidden = false;
+    byId('film-row').append(...films.map((film,index) => {
+      const card = make('button','film-card');
+      card.type = 'button';
+      card.dataset.id = film.id;
+      card.dataset.cursor = 'Play';
+      card.style.setProperty('--ratio',film.ratio);
+      card.setAttribute('aria-label',`Play ${film.title}, ${clipTime(film.duration)}`);
+      const poster = image(detailSource(film.thumb),'');
+      const name = make('strong','lettering',film.marathi), badge = make('span','film-badge');
+      name.lang = 'mr';
+      badge.innerHTML = icons.play;
+      badge.append(document.createTextNode(clipTime(film.duration)));
+      card.append(poster,badge,name,make('small','',film.title));
+      card.addEventListener('click', () => openViewer(index,films,{source:card}));
+      return card;
+    }));
+  }
   function empty(text) { content.append(make('p','empty',text)); }
 
   function render() {
     const term = search.value.trim().toLowerCase();
     const titleView = state.view === 'event' ? 'events' : state.view === 'person' ? 'people' : state.view;
-    for (const button of document.querySelectorAll('#top-nav button, #mobile-nav button')) {
+    for (const button of tabs.querySelectorAll('button')) {
       if (button.dataset.view === titleView) button.setAttribute('aria-current','page');
       else button.removeAttribute('aria-current');
+    }
+    for (const button of rekha.querySelectorAll('.rekha-word')) {
+      if (state.view === 'event' && !term && button.dataset.event === state.key) {
+        button.setAttribute('aria-current','page');
+        if (phone.matches) rekha.scrollTo({left:button.offsetLeft - (rekha.clientWidth - button.offsetWidth) / 2,behavior:reduceMotion.matches ? 'instant' : 'smooth'});
+      } else button.removeAttribute('aria-current');
     }
     placeIndicator();
     byId('back').hidden = !state.key || Boolean(term);
@@ -486,7 +539,7 @@ function startGallery() {
     if (state.view === 'event') {
       const event = events.get(state.key);
       filtered = items.filter(item=>item.event === event.id);
-      header(event.title,[event.when,mediaCount(event.photos,event.videos)].filter(Boolean).join(' · '));
+      header(event.title,[event.when,mediaCount(event.photos,event.videos)].filter(Boolean).join(' · '),ceremonies[event.id]?.[0]);
     } else if (state.view === 'person') {
       const person = people.get(state.key);
       const matches = new Set(person.items);
@@ -496,13 +549,13 @@ function startGallery() {
       header(personName(person), mediaCount(filtered.length-videoCount,videoCount) + (person.role ? '' : ' · Suggested matches'), marathiRole(person));
     } else if (state.view === 'videos') {
       filtered = items.filter(item=>item.video);
-      header('Wedding films',count(filtered.length,'video'));
+      header('Wedding videos',count(filtered.length,'video'),'चलचित्रे');
     } else if (state.view === 'favorites') {
       filtered = items.filter(item=>favorite.has(item.id));
-      header('Favorites',count(filtered.length,'saved item'));
+      header('Favorites',count(filtered.length,'saved item'),'आवडते');
     } else {
       filtered = items;
-      header('All media',mediaCount(data.photos,data.videos));
+      header('All media',mediaCount(data.photos,data.videos),'संपूर्ण सोहळा');
     }
     renderMedia();
   }
@@ -790,7 +843,7 @@ function startGallery() {
         button = make('button','filmthumb');
         button.type = 'button';
         button.dataset.key = key;
-        button.setAttribute('aria-label', 'Go to ' + item.name);
+        button.setAttribute('aria-label', 'Go to ' + (item.title || item.name));
         if (numbered) button.append(make('span','film-index',fmt.format(index + 1)));
         else button.append(thumbnail(item.thumb,{lazy:false,media:'all'}));
         if (item.video) {
@@ -814,7 +867,7 @@ function startGallery() {
       const player = make('video');
       player.playsInline = true;
       player.preload = 'none';
-      player.poster = url(lowSource(item.thumb));
+      player.poster = item.film ? detailSource(item.thumb) : url(lowSource(item.thumb));
       pane.append(player);
     } else {
       const entry = sharp.get(item.id);
@@ -933,13 +986,14 @@ function startGallery() {
 
     drawFilmstrip(item.video && phone.matches);
     byId('viewer-position').textContent = `${fmt.format(current+1)} of ${fmt.format(stack.length)}`;
-    byId('viewer-event').textContent = events.get(item.event)?.title || (item.video ? 'Wedding film' : 'Wedding photo');
-    byId('viewer-meta').textContent = [timeOf(item),item.video && clipTime(item.duration),item.name].filter(Boolean).join(' · ');
+    byId('viewer-event').textContent = item.film && item.title || events.get(item.event)?.title || (item.video ? 'Wedding film' : 'Wedding photo');
+    byId('viewer-meta').textContent = [timeOf(item),item.video && clipTime(item.duration),item.film ? item.note : item.name].filter(Boolean).join(' · ');
     setDownload(byId('viewer-original'),item.original,
       item.name,item.video ? 'Get original video' : 'Get full-size JPG');
     setDownload(byId('viewer-raw'),item.raw,'','Get camera RAW');
     byId('viewer-prev').disabled = !slideshow && current === 0;
     byId('viewer-next').disabled = !slideshow && current === stack.length - 1;
+    heart.hidden = Boolean(item.film);
     paintFavorite(item);
     queueSlide();
   }
@@ -1175,7 +1229,7 @@ function startGallery() {
       const id = previousFocus?.dataset?.id;
       render();
       const replacement = id && content.querySelector(`[data-id="${id}"]`);
-      (replacement || document.querySelector('#top-nav [aria-current],#mobile-nav [aria-current]'))?.focus({preventScroll:true});
+      (replacement || tabs.querySelector('[aria-current]'))?.focus({preventScroll:true});
       return;
     }
     const target = item && launch?.querySelector(`[data-id="${item.id}"]`) || previousFocus;
@@ -1439,5 +1493,6 @@ function startGallery() {
   }
   buildPhotoWall();
   addTimePill();
+  showFilms();
   render();
 }

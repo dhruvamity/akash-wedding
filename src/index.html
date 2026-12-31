@@ -15,13 +15,13 @@
 <body>
   <a class="skip" href="#gallery">Skip to gallery</a>
   <header class="site-head">
-    <nav aria-label="Gallery views" id="top-nav"><span class="tab-indicator" aria-hidden="true"></span></nav>
+    <nav class="rekha" id="rekha" aria-label="Wedding ceremonies"><span class="rekha-line" aria-hidden="true"></span></nav>
     <button class="head-search" id="open-search" type="button" aria-label="Search gallery"></button>
   </header>
   <main id="home">
     <section class="hero" aria-labelledby="page-title">
       <div class="hero-copy">
-        <p class="hero-marathi marathi" lang="mr">लग्नसोहळा</p>
+        <p class="hero-names lettering" lang="mr">आकाश <span>आणि</span> प्रतिक्षा</p>
         <h1 id="page-title">Montu’s <em>Wedding</em></h1>
         <p class="hero-facts"><time id="wedding-date"></time><span id="hero-count"></span></p>
         <div class="hero-actions">
@@ -40,7 +40,7 @@
     </section>
     <section class="photo-wall" id="photo-wall" aria-labelledby="wall-title" hidden>
       <header class="wall-head">
-        <h2 id="wall-title">The wedding in frames</h2>
+        <div class="title-line"><h2 id="wall-title">The wedding in frames</h2><span class="section-marathi lettering" lang="mr">क्षणचित्रे</span></div>
         <div class="wall-tools">
           <button type="button" class="secondary" id="wall-gather" hidden>Gather prints</button>
           <div class="wall-controls" role="group" aria-label="Photo layout">
@@ -60,11 +60,15 @@
         <button type="button" id="wall-next" aria-label="Next timeline photo"></button>
       </div>
     </section>
+    <section class="films" id="films" aria-labelledby="films-title" hidden>
+      <header class="title-line"><h2 id="films-title">The wedding on film</h2><span class="section-marathi lettering" lang="mr">लग्नसोहळा</span></header>
+      <div class="film-row" id="film-row"></div>
+    </section>
     <section class="gallery" id="gallery" aria-labelledby="section-title">
       <header class="gallery-head">
         <div>
           <button class="back" id="back" type="button" hidden>Back</button>
-          <div class="title-line"><h2 id="section-title">Wedding moments</h2><span class="section-marathi marathi" id="section-marathi" lang="mr" hidden></span></div>
+          <div class="title-line"><h2 id="section-title">Wedding moments</h2><span class="section-marathi lettering" id="section-marathi" lang="mr" hidden></span></div>
           <p id="section-note" aria-live="polite"></p>
         </div>
         <div class="view-tools">
@@ -72,13 +76,13 @@
           <label class="sort" id="sort-wrap" hidden><span class="visually-hidden">Sort media</span><select id="sort"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>
         </div>
       </header>
+      <nav class="gallery-tabs" id="gallery-tabs" aria-label="Gallery views"><span class="tab-indicator" aria-hidden="true"></span></nav>
       <div id="content"></div>
       <div class="more-panel" id="more-panel" hidden><button id="more" type="button" class="secondary">Load more</button></div>
     </section>
   </main>
-  <footer class="site-foot"><span class="foot-title">Montu’s Wedding</span><p id="foot-count"></p><a href="#home">Back to top</a></footer>
+  <footer class="site-foot"><span class="foot-title">Montu’s Wedding <span class="lettering" lang="mr">शुभविवाह</span></span><p id="foot-count"></p><a href="#home">Back to top</a></footer>
   <div class="time-pill" id="time-pill" aria-hidden="true"></div>
-  <nav class="mobile-nav" id="mobile-nav" aria-label="Browse the wedding gallery"></nav>
   <dialog class="viewer" id="viewer" aria-label="Media viewer">
     <div class="viewer-inner">
       <header class="viewer-bar">

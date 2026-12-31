@@ -9,6 +9,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "storage": "node --env-file-if-exists=.env.local scripts/storage.mjs",
+    "films": "node --env-file=.local/vercel-production.env --env-file-if-exists=.env.local scripts/films.mjs",
     "test": "node --test"
   },
   "dependencies": {

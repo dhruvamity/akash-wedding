@@ -70,6 +70,22 @@ Omit `--downloads` to publish the browsing gallery before Telegram is ready. Use
 
 The publisher scans an allowlist, uses the file's content checksum for its Cloudinary ID, uploads with the authenticated delivery type, and limits concurrency to six. It persists successful uploads locally, retries temporary provider errors, and refuses to publish an incomplete catalog. The release is uploaded as a separate authenticated JSON object, fetched back, and checksum-verified. [Cloudinary authenticated uploads](https://cloudinary.com/documentation/upload_images) · [Signed delivery](https://cloudinary.com/documentation/delivery_url_signatures)
 
+### Add the montages
+
+Three montages live in the gitignored `films/` folder: full-size copies for sharing, and web copies with posters in `films/web/`. After the catalog above is published, add them to it:
+
+```sh
+# Dry run, then upload and write new release settings.
+npm run films
+npm run films -- --publish
+```
+
+Run it again after any later `npm run storage -- --publish`, which writes a catalog without montages. The former settings are kept in `.local/` for rolling back.
+
+Montage sound uses public-domain (CC0) recordings from Freesound: [Hindu wedding shehnai](https://freesound.org/s/395024/), [Dhol Tasha in Thane](https://freesound.org/s/712285/), [tanpura](https://freesound.org/s/619263/), [ghungroo](https://freesound.org/s/700521/), [conch](https://freesound.org/s/78974/) and [temple bells](https://freesound.org/s/271627/), plus sound from the wedding's own clips.
+
+The Amita and Yatra One files in `src/fonts/` hold only the Marathi letters the site uses, and their Marathi joining rules were repaired. New Marathi text in those fonts needs them trimmed again from the originals.
+
 ## 4. Publish the protected gallery through Git
 
 After the photos and clips are ready, copy the two values from `.local/vercel-production.env` into Vercel **Production** environment variables. Treat the signed catalog URL as sensitive.
