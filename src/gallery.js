@@ -545,7 +545,7 @@ function startGallery() {
     track.append(bar);
     slideTimer = setTimeout(() => {
       current = (current + 1) % stack.length;
-      paintViewer(1);
+      paintViewer();
     },slideLength);
   }
   byId('slideshow-toggle').addEventListener('click', () => {
@@ -573,7 +573,7 @@ function startGallery() {
     strip.hidden = stack.length < 2;
     if (focused) strip.querySelector('[aria-current="true"]')?.focus({preventScroll:true});
   }
-  function paintViewer(direction = 0) {
+  function paintViewer() {
     const item = stack[current];
     if (!item) return;
     const surface = byId('viewer-media');
@@ -596,7 +596,7 @@ function startGallery() {
       }).catch(() => {});
     }
     if (!reduceMotion.matches) surface.firstElementChild.animate(
-      [{opacity:0,transform:`translateX(${direction*24}px) scale(.985)`},{opacity:1,transform:'translateX(0) scale(1)'}],
+      [{opacity:0,transform:`scale(.985)`},{opacity:1,transform:'scale(1)'}],
       {duration:260,easing:'cubic-bezier(.22,.8,.2,1)'},
     );
     drawFilmstrip();
@@ -637,7 +637,7 @@ function startGallery() {
   }
   function step(delta) {
     const next = slideshow ? (current + delta + stack.length) % stack.length : current + delta;
-    if (delta && next >= 0 && next < stack.length) { current = next; paintViewer(Math.sign(delta)); }
+    if (delta && next >= 0 && next < stack.length) { current = next; paintViewer(); }
   }
   byId('viewer-close').addEventListener('click', () => viewer.close());
   byId('viewer-prev').addEventListener('click', () => step(-1));
