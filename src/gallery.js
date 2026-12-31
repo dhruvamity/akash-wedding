@@ -107,13 +107,15 @@ function startGallery() {
     if (text !== undefined) element.textContent = text;
     return element;
   };
-  const shortDate = (value) => value ? new Intl.DateTimeFormat('en-GB',{month:'short',day:'numeric'}).format(new Date(value)) : '';
-  const longDate = (value) => value ? new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : '';
+  const shortDateFormat = new Intl.DateTimeFormat('en-GB',{month:'short',day:'numeric'});
+  const longDateFormat = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short'});
+  const shortDate = value => value ? shortDateFormat.format(new Date(value)) : '';
+  const longDate = value => value ? longDateFormat.format(new Date(value)) : '';
   const clipTime = (seconds) => `${Math.floor(seconds/60)}:${('0'+Math.floor(seconds%60)).slice(-2)}`;
 
   byId('wedding-date').textContent = data.dateLabel;
   byId('hero-count').textContent = mediaCount(data.photos, data.videos);
-  byId('foot-count').textContent = mediaCount(data.photos, data.videos) + ' · Private gallery';
+  byId('foot-count').textContent = mediaCount(data.photos, data.videos);
   byId('hero-image').alt = data.hero.alt;
   document.documentElement.style.setProperty('--cover-position', data.hero.position || '50% 50%');
 
@@ -122,10 +124,20 @@ function startGallery() {
     shownPeople = 0;
     search.value = '';
     render();
-    if (scroll) section.scrollIntoView({block:'start'});
+    if (scroll) section.scrollIntoView({block:'start',behavior:'instant'});
   }
 
   const mobileLabels = {all:'Gallery',videos:'Films',favorites:'Saved'};
+  const warmCatalog = () => { if (!ready) loadCatalog().catch(()=>{}); };
+  const connection = navigator.connection;
+  if (!connection?.saveData && !/2g/.test(connection?.effectiveType || '')) {
+    byId('hero-image').decode().then(() => {
+      if (!document.hidden) {
+        if ('requestIdleCallback' in window) requestIdleCallback(warmCatalog);
+        else setTimeout(warmCatalog,250);
+      }
+    }).catch(()=>{});
+  }
   for (const [id, label] of nav) {
     for (const container of ['top-nav','view-tabs','mobile-nav']) {
       const button = make('button','',label);
@@ -135,12 +147,16 @@ function startGallery() {
         button.innerHTML = icons[id];
         button.append(make('span','',mobileLabels[id] || label));
       }
+      if (id !== 'events') {
+        button.addEventListener('pointerdown',warmCatalog,{once:true,passive:true});
+        button.addEventListener('focus',warmCatalog,{once:true});
+      }
       button.addEventListener('click', () => go(id, '', container !== 'view-tabs'));
       byId(container).appendChild(button);
     }
   }
   byId('open-search').addEventListener('click', () => {
-    section.scrollIntoView({block:'start'});
+    section.scrollIntoView({block:'start',behavior:'instant'});
     search.focus({preventScroll:true});
   });
   byId('back').addEventListener('click', () => go(state.view === 'person' ? 'people' : 'events', '', true));
@@ -171,9 +187,9 @@ function startGallery() {
 
   function animateCards(cards) {
     if (reduceMotion.matches) return;
-    cards.slice(0, 12).forEach((card, index) => card.animate(
-      [{opacity:.15, transform:'translateY(10px)'},{opacity:1, transform:'translateY(0)'}],
-      {duration:260, delay:index*18, easing:'cubic-bezier(.22,.8,.2,1)', fill:'backwards'},
+    cards.slice(0, phone.matches ? 4 : 8).forEach((card, index) => card.animate(
+      [{opacity:.75, transform:'translateY(5px)'},{opacity:1, transform:'translateY(0)'}],
+      {duration:210, delay:index*12, easing:'cubic-bezier(.22,.8,.2,1)', fill:'backwards'},
     ));
   }
   function header(title, note, marathi = '') {
@@ -183,12 +199,13 @@ function startGallery() {
     byId('section-title').textContent = title;
     byId('section-note').textContent = note;
   }
-  function image(src, alt, lazy = true) {
+  function image(src, alt, lazy = true, priority = 'auto') {
     const img = make('img');
-    img.src = url(src);
     img.alt = alt;
     img.decoding = 'async';
     if (lazy) img.loading = 'lazy';
+    img.fetchPriority = priority;
+    img.src = url(src);
     return img;
   }
   const pendingPictures = new WeakMap();
@@ -539,10 +556,20 @@ function startGallery() {
     control.textContent = playing ? 'Pause slideshow' : 'Play slideshow';
     const track = byId('slide-track');
     track.replaceChildren();
+    for (let index = 0; index < stack.length; index++) {
+      const segment = make('span','slide-segment');
+      if (index < current) segment.classList.add('done');
+      if (index === current) {
+        segment.classList.add('current');
+        if (playing && !document.hidden) {
+          const bar = make('span','slide-bar');
+          bar.style.setProperty('--slide-length', slideLength + 'ms');
+          segment.append(bar);
+        }
+      }
+      track.append(segment);
+    }
     if (!playing || document.hidden) return;
-    const bar = make('span','slide-bar');
-    bar.style.setProperty('--slide-length', slideLength + 'ms');
-    track.append(bar);
     slideTimer = setTimeout(() => {
       current = (current + 1) % stack.length;
       paintViewer();
@@ -582,23 +609,31 @@ function startGallery() {
       const player = make('video');
       player.controls = true;
       player.playsInline = true;
-      player.preload = 'none';
+      player.preload = 'metadata';
       player.poster = url(phone.matches ? item.thumb.replace(/^thumbs\//,'grid/') : item.thumb);
       player.src = url(phone.matches ? item.play.replace(/^clips\//,'phones/') : item.play);
       surface.append(player);
     } else {
-      const picture = image(item.thumb,item.name,false);
+      const start = phone.matches ? item.thumb.replace(/^thumbs\//,'grid/') : item.thumb;
+      const picture = image(start,item.name,false,'high');
       surface.append(picture);
       const full = new Image();
+      full.fetchPriority = 'low';
       full.src = url(item.thumb.replace(/^thumbs\//,'view/'));
       full.decode().then(() => {
         if (picture.isConnected) picture.src = full.src;
       }).catch(() => {});
     }
-    if (!reduceMotion.matches) surface.firstElementChild.animate(
-      [{opacity:0,transform:`scale(.985)`},{opacity:1,transform:'scale(1)'}],
-      {duration:260,easing:'cubic-bezier(.22,.8,.2,1)'},
-    );
+    if (!item.video && !reduceMotion.matches) {
+      const picture = surface.firstElementChild;
+      picture.decode().then(() => {
+        if (!picture.isConnected) return;
+        picture.animate(
+          [{opacity:.65,transform:'scale(.985)'},{opacity:1,transform:'scale(1)'}],
+          {duration:240,easing:'cubic-bezier(.22,.8,.2,1)'},
+        );
+      }).catch(()=>{});
+    }
     drawFilmstrip();
     byId('viewer-position').textContent = `${fmt.format(current+1)} / ${fmt.format(stack.length)}`;
     byId('viewer-name').textContent = item.name;
@@ -699,45 +734,80 @@ function startGallery() {
     if (!sequence.length) return;
     byId('photo-wall').hidden = false;
     const controls = document.querySelectorAll('[data-wall-mode]');
+    const dock = byId('wall-dock');
     const caption = byId('wall-time');
+    const position = byId('wall-position');
+    const previous = byId('wall-prev');
+    const next = byId('wall-next');
     const sceneTime = new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
+    const chronological = sequence.slice().sort((a,b)=>a.item.date.localeCompare(b.item.date));
+    const cards = new Map();
+    let activeIndex = -1;
     let scheduled = false;
-    function updateTimelineNote() {
+    position.max = String(chronological.length);
+    function showTimelinePhoto(index) {
+      if (activeIndex === index) return;
+      if (activeIndex >= 0) cards.get(chronological[activeIndex].item.id).removeAttribute('aria-current');
+      activeIndex = index;
+      const {item,caption:title} = chronological[index];
+      const label = [item.date && sceneTime.format(new Date(item.date)), title].filter(Boolean).join(' · ');
+      cards.get(item.id).setAttribute('aria-current','true');
+      position.value = String(index + 1);
+      position.setAttribute('aria-valuetext',label);
+      caption.textContent = label;
+      previous.disabled = index === 0;
+      next.disabled = index === chronological.length - 1;
+    }
+    function readTimeline() {
+      scheduled = false;
       if (wall.dataset.layout !== 'timeline') return;
-      const frame = wall.getBoundingClientRect();
-      const center = frame.left + frame.width * .5;
-      const strip = Array.from(wall.children);
-      let current = strip[0], distance = Infinity;
-      for (const card of strip) {
+      const center = wall.getBoundingClientRect().left + wall.clientWidth / 2;
+      let nearest = 0, distance = Infinity;
+      for (const [index,entry] of chronological.entries()) {
+        const card = cards.get(entry.item.id);
         const box = card.getBoundingClientRect();
-        const next = Math.abs(box.left + box.width*.5 - center);
-        if (next < distance) { current = card; distance = next; }
+        const gap = Math.abs(box.left + box.width / 2 - center);
+        if (gap < distance) { nearest = index; distance = gap; }
       }
-      const active = sequence[Number(current.dataset.slot)];
-      if (!active) return;
-      const updated = [active.item.date && sceneTime.format(new Date(active.item.date)), active.caption].filter(Boolean).join(' · ');
-      if (caption.textContent !== updated) caption.textContent = updated;
+      showTimelinePhoto(nearest);
+    }
+    function seekTimeline(index, animate = true) {
+      index = Math.max(0,Math.min(chronological.length - 1,index));
+      const card = cards.get(chronological[index].item.id);
+      const frame = wall.getBoundingClientRect();
+      const box = card.getBoundingClientRect();
+      wall.scrollTo({
+        left:wall.scrollLeft + box.left - frame.left + (box.width - wall.clientWidth) / 2,
+        behavior:animate && !reduceMotion.matches ? 'smooth' : 'instant',
+      });
+      showTimelinePhoto(index);
     }
     wall.addEventListener('scroll', () => {
       if (scheduled || wall.dataset.layout !== 'timeline') return;
       scheduled = true;
-      requestAnimationFrame(() => { scheduled = false; updateTimelineNote(); });
+      requestAnimationFrame(readTimeline);
     }, {passive:true});
-    const cards = new Map();
+    position.addEventListener('input', () => seekTimeline(Number(position.value) - 1,false));
+    previous.addEventListener('click', () => seekTimeline(activeIndex - 1));
+    next.addEventListener('click', () => seekTimeline(activeIndex + 1));
+    let transition;
     function layout(mode) {
       if (mode === wall.dataset.layout) return;
-      const arranged = mode === 'timeline' ?
-        sequence.slice().sort((a,b)=>a.item.date.localeCompare(b.item.date)) : sequence;
+      const arranged = mode === 'timeline' ? chronological : sequence;
       const update = () => {
         wall.dataset.layout = mode;
         for (const button of controls) button.setAttribute('aria-pressed',String(button.dataset.wallMode === mode));
         for (const entry of arranged) wall.append(cards.get(entry.item.id));
-        wall.scrollLeft = 0;
-        caption.hidden = mode !== 'timeline';
-        if (!caption.hidden) updateTimelineNote();
+        dock.hidden = mode !== 'timeline';
+        wall.scrollTo({left:0,behavior:'instant'});
+        if (activeIndex >= 0) cards.get(chronological[activeIndex].item.id).removeAttribute('aria-current');
+        activeIndex = -1;
+        if (!dock.hidden) seekTimeline(0,false);
       };
+      transition?.skipTransition();
       if (!reduceMotion.matches && typeof document.startViewTransition === 'function') {
-        document.startViewTransition(update).finished.catch(()=>{});
+        transition = document.startViewTransition(update);
+        transition.finished.catch(()=>{});
       } else {
         update();
         animateCards(arranged.map(entry=>cards.get(entry.item.id)));
@@ -749,6 +819,7 @@ function startGallery() {
       button.type = 'button';
       button.dataset.slot = String(slot);
       button.style.viewTransitionName = 'print-' + slot;
+      button.setAttribute('aria-label','Open ' + (caption || item.name));
       button.append(thumbnail(item.thumb),make('span','print-caption',caption));
       button.addEventListener('click', () => {
         const shown = Array.from(wall.children).map(card=>sequence[Number(card.dataset.slot)].item);
@@ -764,6 +835,32 @@ function startGallery() {
       button.addEventListener('click',()=>openViewer(0,highlights,true));
     }
   }
+  function addPortraitPointer() {
+    const portrait = document.querySelector('.hero-media');
+    const light = portrait.querySelector('.portrait-light');
+    const precise = matchMedia('(hover:hover) and (pointer:fine)');
+    let frame = 0, x, y;
+    portrait.addEventListener('pointermove', event => {
+      if (!precise.matches || reduceMotion.matches || event.pointerType !== 'mouse') return;
+      x = event.clientX;
+      y = event.clientY;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const box = portrait.getBoundingClientRect();
+        light.style.translate = `${x - box.left}px ${y - box.top}px`;
+        portrait.style.setProperty('--portrait-x', `${(box.width / 2 - x + box.left) * .028}px`);
+        portrait.style.setProperty('--portrait-y', `${(box.height / 2 - y + box.top) * .028}px`);
+        portrait.classList.add('portrait-tracking');
+      });
+    }, {passive:true});
+    portrait.addEventListener('pointerleave', () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      portrait.classList.remove('portrait-tracking');
+    });
+  }
   buildPhotoWall();
+  addPortraitPointer();
   render();
 }

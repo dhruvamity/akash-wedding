@@ -1,4 +1,4 @@
-# Motu Wedding Gallery · GitHub and Vercel
+# Montu’s Wedding · GitHub and Vercel
 
 **GitHub contains only this source project.** Vercel Hobby builds and serves the website. Cloudinary Free serves the optimized media. A private Telegram channel holds the downloadable originals. The SSD remains the master collection.
 

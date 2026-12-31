@@ -8,9 +8,9 @@ const pendingPage = `<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>Motu Wedding Gallery</title>
+<title>Montu’s Wedding</title>
 <link rel="stylesheet" href="holding.css">
-<main><h1>Motu Wedding Gallery</h1><p>The gallery is being prepared.</p></main>
+<main><h1>Montu’s Wedding</h1><p>The gallery is being prepared.</p></main>
 </html>\n`;
 
 const browserScript = (name,value) =>
@@ -32,6 +32,7 @@ export async function renderSite(release, root = ROOT) {
       const catalog = browserCatalog(release);
       const home = browserCatalog(release,true);
       const markup = (await readFile(join(src,'index.html'),'utf8'))
+        .replace('<link rel="stylesheet"', '<link rel="preconnect" href="https://res.cloudinary.com">\n  <link rel="stylesheet"')
         .replace('srcset="covers/wedding-phone.webp"', 'srcset="' + htmlAttribute(home.assetUrls['covers/wedding-phone.webp']) + '"')
         .replace('src="covers/wedding.webp"', 'src="' + htmlAttribute(home.assetUrls['covers/wedding.webp']) + '"')
         .replace('<meta name="theme-color"', '<meta name="robots" content="noindex,nofollow,noarchive">\n  <meta name="theme-color"')
