@@ -143,8 +143,56 @@ export async function fetchCatalog(value, expectedDigest, fetcher = fetch) {
   return release;
 }
 
+const PUBLISHED_PEOPLE_NAMES = {
+  p02:'Aakash',
+  p06:'Shraddha',
+  p07:'Aasha',
+  p16:'Kavya',
+  p17:'Pandit Samrat',
+  p19:'Dhruv',
+  p20:'Revati',
+  p26:'Tejas',
+  p27:'Durva',
+  p28:'Sagar',
+  p34:'Rajesh',
+  p48:'Vijaya',
+};
+
+function publishedPeopleCatalog(catalog) {
+  const peopleAliases = {...(catalog.peopleAliases || {}), p43:'p27'};
+  const resolvePerson = id => {
+    const seen = new Set();
+    let current = id;
+    while (peopleAliases[current] && !seen.has(current)) {
+      seen.add(current);
+      current = peopleAliases[current];
+    }
+    return current;
+  };
+  const items = catalog.items.map(item => ({
+    ...item,
+    people:[...new Set((item.people || []).map(resolvePerson))],
+  }));
+  const itemById = new Map(items.map(item => [item.id,item]));
+  const peopleById = new Map();
+  for (const person of catalog.people) {
+    const id = resolvePerson(person.id);
+    const existing = peopleById.get(id);
+    if (existing) existing.items = [...new Set([...existing.items,...person.items])];
+    else peopleById.set(id,{...person,id,items:[...person.items]});
+  }
+  const people = [...peopleById.values()].map(person => {
+    person.items = [...new Set(person.items)];
+    person.photos = person.items.filter(id => !itemById.get(id)?.video).length;
+    person.videos = person.items.filter(id => itemById.get(id)?.video).length;
+    person.name = PUBLISHED_PEOPLE_NAMES[person.id] || person.name;
+    return person;
+  });
+  return {...catalog,items,people,peopleAliases};
+}
+
 export function browserCatalog(release, home = false) {
-  const catalog = release.catalog;
+  const catalog = publishedPeopleCatalog(release.catalog);
   const highlights = new Set([...catalog.slideshow,...catalog.collage]);
   const scoped = home
     ? {...catalog,items:catalog.items.filter(item=>highlights.has(item.id)),people:[],peopleAliases:{}}
